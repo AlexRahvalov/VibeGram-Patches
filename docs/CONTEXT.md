@@ -24,7 +24,10 @@ VibeGram-Patches — новый проект патчей для Telegram Androi
 - Default branch: `main` — значение repository metadata.
 - На момент проверки GitHub API вернул пустой список branches, пустой список releases и HTTP 409 `Git Repository is empty` для списка commits.
 - Локальная рабочая папка: `~/projects/VibeGram-Patches`.
-- Локальная ветка: `main`, без коммитов; remote `origin` указывает на указанный выше URL.
+- Локальная ветка `main` содержит root commit `f1baf50e5bdcac1d8d4140c25e80b5803b0dcb32` со стартовым каркасом документации.
+- Ветка `docs/storage-and-bootstrap-pr` содержит отчёт о зеркалировании и попытке публикации.
+- Remote `origin` указывает на указанный выше URL.
+- Публикация пока не выполнена: GitHub MCP вернул HTTP 403, а `git push` остановился из-за отсутствия GitHub credentials в Termux.
 
 ## Принципы
 
