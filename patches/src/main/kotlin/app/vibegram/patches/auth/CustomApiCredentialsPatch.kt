@@ -2,7 +2,7 @@ package app.vibegram.patches.auth
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation
-import app.morphe.patcher.Opcode
+import com.android.tools.smali.dexlib2.Opcode
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.newInstance
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
@@ -11,7 +11,7 @@ import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.intOption
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.stringOption
-import org.jf.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 
 /**
  * Supplies API credentials as local patcher options.
@@ -49,22 +49,25 @@ val customApiCredentialsPatch = patch(
     )
 
     execute {
+        val resolvedApiId = requireNotNull(apiId) { "API ID is required." }
+        val resolvedApiHash = requireNotNull(apiHash) { "API Hash is required." }
+
         patchAuthRequest(
             requestType = "Lorg/telegram/tgnet/TLRPC\$TL_auth_sendCode;",
-            apiId = apiId,
-            apiHash = apiHash,
+            apiId = resolvedApiId,
+            apiHash = resolvedApiHash,
             hashFirst = true
         )
         patchAuthRequest(
             requestType = "Lorg/telegram/tgnet/TLRPC\$TL_auth_initFirebasePnvLogin;",
-            apiId = apiId,
-            apiHash = apiHash,
+            apiId = resolvedApiId,
+            apiHash = resolvedApiHash,
             hashFirst = false
         )
         patchAuthRequest(
             requestType = "Lorg/telegram/tgnet/tl/TL_account\$initPasskeyLogin;",
-            apiId = apiId,
-            apiHash = apiHash,
+            apiId = resolvedApiId,
+            apiHash = resolvedApiHash,
             hashFirst = false
         )
     }
