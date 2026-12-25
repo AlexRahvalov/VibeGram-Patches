@@ -9,5 +9,6 @@ import app.morphe.patcher.patch.patch
 @Suppress("unused")
 val buildCheckPatch = patch(
     name = "VibeGram Build Check",
-    description = "A no-op patch used to verify MPP packaging. It does not modify the target app."
+    description = "A no-op patch used to verify MPP packaging. It does not modify the target app.",
+    default = false
 ) {}
