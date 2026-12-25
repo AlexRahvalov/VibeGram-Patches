@@ -1,3 +1,5 @@
+import org.gradle.jvm.tasks.Jar
+
 group = "app.vibegram"
 
 patches {
@@ -10,4 +12,9 @@ patches {
         license = "Not specified"
         website = "https://github.com/AlexRahvalov/VibeGram-Patches"
     }
+}
+
+// Use a non-release CI suffix without assigning or changing the project version.
+tasks.named<Jar>("jar") {
+    archiveVersion.set("ci")
 }
