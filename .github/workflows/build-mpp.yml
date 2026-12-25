@@ -5,9 +5,13 @@ on:
     branches:
       - main
       - feat/slice-0-skeleton-ci
+    paths-ignore:
+      - 'docs/**'
   pull_request:
     branches:
       - main
+    paths-ignore:
+      - 'docs/**'
   workflow_dispatch:
 
 permissions:
