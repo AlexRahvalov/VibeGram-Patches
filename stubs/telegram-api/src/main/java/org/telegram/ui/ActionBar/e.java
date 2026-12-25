@@ -14,6 +14,10 @@ public abstract class e {
 
     public abstract View createView(Context context);
 
+    public boolean presentFragment(e fragment) {
+        return false;
+    }
+
     protected int getThemedColor(int key) {
         return 0;
     }
