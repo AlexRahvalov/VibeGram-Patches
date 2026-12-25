@@ -1,6 +1,6 @@
 # Архитектура: текущая модель и границы знания
 
-**Статус:** обзор по публичной документации Morphe. Архитектура VibeGram как реализованная система пока отсутствует: GitHub-репозиторий пуст.
+**Статус:** базовый скелет Slice 0 добавлен в ветке `feat/slice-0-skeleton-ci`; его сборка ожидает подтверждения GitHub Actions. Ни патчинг APK, ни проверка на устройстве не выполнялись.
 
 ## 1. Upstream-модель Morphe
 
@@ -76,7 +76,7 @@ Upstream template содержит `patches-bundle.json` с полями:
 - `docs/research/` — вопросы и результаты исследования;
 - `docs/reports/` — отчёты срезов.
 
-Каталоги `patches/`, `extensions/`, Gradle wrapper, CI workflows, signing material и release metadata не создавались. Их добавление требует отдельного задания.
+В Slice 0 добавлены `settings.gradle.kts`, `patches/`, `extensions/` и `.github/workflows/build-mpp.yml`. Workflow выполняет `:patches:buildAndroid`, проверяет наличие одного `patches-*.mpp`, считает SHA-256 и загружает MPP вместе с checksum как Actions artifact. Gradle запускается только на GitHub-hosted runner; Gradle wrapper не добавлялся, поскольку workflow устанавливает закреплённый Gradle через `gradle/actions/setup-gradle`. Signing material и release metadata отсутствуют.
 
 ## 5. Неизвестное
 
@@ -88,3 +88,15 @@ Upstream template содержит `patches-bundle.json` с полями:
 - Рабочая сборка MPP, успешное патчинг APK и установка на устройстве.
 
 Все пункты выше — **не проверено**.
+
+## 6. Реализация Slice 0 (ожидает CI)
+
+- Gradle plugin: `software.morphe.patches` version `2.3.1` из Gradle Plugin Portal.
+- Gradle distribution для CI: `9.9.4`; JDK: Temurin 21.
+- `patches/src/main/kotlin/app/vibegram/patches/buildcheck/BuildCheckPatch.kt` объявляет `VibeGram Build Check`: metadata-only no-op patch без execution block.
+- `extensions/extension` — пустой extension scaffold с namespace `app.vibegram.extension`.
+- Workflow `Build MPP` запускается на push в `main`/feature branch, pull request в `main` и вручную.
+- MPP artifact и `SHA256SUMS` хранятся как workflow artifact 14 дней; GitHub Release не создаётся.
+- Источники контракта: [Morphe Patches Gradle Plugin](https://github.com/MorpheApp/morphe-patches-gradle-plugin), [Morphe Patches template](https://github.com/MorpheApp/morphe-patches-template), [Gradle Plugin Portal](https://plugins.gradle.org/plugin/software.morphe.patches). Исходный код этих проектов не копировался.
+
+**Не подтверждено до CI:** успешная конфигурация проекта, упаковка MPP, совместимость no-op patch с Manager и любое применение к APK.

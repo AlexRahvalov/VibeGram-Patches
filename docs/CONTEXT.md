@@ -22,12 +22,11 @@ VibeGram-Patches — новый проект патчей для Telegram Androi
 - URL: https://github.com/AlexRahvalov/VibeGram-Patches
 - Видимость: Public — подтверждено ответом GitHub API.
 - Default branch: `main` — значение repository metadata.
-- На момент проверки GitHub API вернул пустой список branches, пустой список releases и HTTP 409 `Git Repository is empty` для списка commits.
+- Текущий `main` и `origin/main` перед Slice 0 совпадали на `6940d45a2abd2e44744f6f042c987fb617f36376`; история включает merge PR #1 `e350beea08fca5e598c2271bed0a46e4be5bc3ee`.
 - Локальная рабочая папка: `~/projects/VibeGram-Patches`.
-- Локальная ветка `main` содержит root commit `f1baf50e5bdcac1d8d4140c25e80b5803b0dcb32` со стартовым каркасом документации.
-- Ветка `docs/storage-and-bootstrap-pr` содержит отчёт о зеркалировании и попытке публикации.
-- Remote `origin` указывает на указанный выше URL.
-- Публикация пока не выполнена: GitHub MCP вернул HTTP 403, а `git push` остановился из-за отсутствия GitHub credentials в Termux.
+- Рабочая ветка Slice 0: `feat/slice-0-skeleton-ci`, создана от актуального `origin/main`; незакоммиченных изменений на момент старта не было.
+- Remote `origin` указывает на `https://github.com/AlexRahvalov/VibeGram-Patches.git`.
+- GitHub CLI авторизован в Termux под владельцем репозитория; секреты не выводить и не передавать.
 
 ## Принципы
 
@@ -39,4 +38,4 @@ VibeGram-Patches — новый проект патчей для Telegram Androi
 
 ## Источники и границы
 
-Сведения о Morphe в `docs/research/findings.md` основаны на публичной документации и шаблоне MorpheApp. Они описывают upstream-модель, но не доказывают, что VibeGram уже интегрирован с ней. В проекте пока нет исходников патчей, Gradle-конфигурации или workflows.
+Сведения о Morphe в `docs/research/findings.md` основаны на публичной документации и шаблоне MorpheApp. Slice 0 добавляет Gradle-конфигурацию, пустой extension scaffold, metadata-only no-op patch и CI workflow. Успешная сборка MPP ожидает GitHub Actions; интеграция с Manager, патчинг APK и проверка на устройстве не подтверждены.

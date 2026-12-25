@@ -1,0 +1,62 @@
+name: Build MPP
+
+on:
+  push:
+    branches:
+      - main
+      - feat/slice-0-skeleton-ci
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-mpp:
+    name: Build and checksum MPP
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out sources
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.9.4'
+          cache-provider: basic
+
+      - name: Build patches bundle
+        run: gradle --no-daemon :patches:buildAndroid
+
+      - name: Verify MPP output and calculate SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t mpp_files < <(find patches/build/libs -maxdepth 1 -type f -name 'patches-*.mpp' -print | sort)
+          if [[ ${#mpp_files[@]} -ne 1 ]]; then
+            printf 'Expected exactly one patches-*.mpp file, found %s\n' "${#mpp_files[@]}" >&2
+            printf '%s\n' "${mpp_files[@]}" >&2
+            exit 1
+          fi
+          mkdir -p build/ci-artifacts
+          cp "${mpp_files[0]}" build/ci-artifacts/
+          (
+            cd build/ci-artifacts
+            sha256sum "$(basename "${mpp_files[0]}")" | tee SHA256SUMS
+          )
+
+      - name: Upload MPP and checksum
+        uses: actions/upload-artifact@v7
+        with:
+          name: vibegram-mpp-${{ github.sha }}
+          path: build/ci-artifacts/*
+          if-no-files-found: error
+          retention-days: 14
