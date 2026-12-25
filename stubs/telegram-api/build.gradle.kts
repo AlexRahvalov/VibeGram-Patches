@@ -3,7 +3,7 @@ plugins {
 }
 
 dependencies {
-    compileOnly(libs.android-api-signature)
+    compileOnly(libs.android.api.signature)
 }
 
 java {
