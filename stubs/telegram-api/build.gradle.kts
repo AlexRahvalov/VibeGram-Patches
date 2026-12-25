@@ -1,12 +1,17 @@
 plugins {
-    `java-library`
+    id("com.android.library")
 }
 
-dependencies {
-    compileOnly(libs.android.api.signature)
-}
+android {
+    namespace = "app.vibegram.telegramstub"
+    compileSdk = 36
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
+    defaultConfig {
+        minSdk = 26
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
 }
