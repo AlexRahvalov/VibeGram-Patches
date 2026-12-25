@@ -5,3 +5,7 @@ extension {
 android {
     namespace = "app.vibegram.extension"
 }
+
+dependencies {
+    compileOnly(project(":telegram-api-stubs"))
+}
