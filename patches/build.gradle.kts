@@ -9,7 +9,7 @@ patches {
         source = "https://github.com/AlexRahvalov/VibeGram-Patches"
         author = "Alex Rahvalov"
         contact = "GitHub: AlexRahvalov"
-        license = "Not specified"
+        license = "GPL-3.0-only"
         website = "https://github.com/AlexRahvalov/VibeGram-Patches"
     }
 }
