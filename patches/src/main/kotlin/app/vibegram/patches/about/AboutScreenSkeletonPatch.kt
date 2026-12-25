@@ -6,7 +6,7 @@ import app.morphe.patcher.patch.patch
 @Suppress("unused")
 val aboutScreenSkeletonPatch = patch(
     name = "About Screen Skeleton",
-    description = "Adds the empty About screen skeleton without changing app navigation.",
+    description = "Adds the About screen with basic VibeGram project information.",
     default = false
 ) {
     extendWith("extensions/extension.mpe")

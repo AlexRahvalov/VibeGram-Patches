@@ -22,8 +22,7 @@ public abstract class e {
         return 0;
     }
 
-    // Object is sufficient for compile-time access; the app's DEX owns the real Ldjb return type.
-    protected Object getResourceProvider() {
+    public Ldjb getResourceProvider() {
         return null;
     }
 }
