@@ -5,16 +5,19 @@ import app.vibegram.extension.settings.VibeGramSettingsRegistry;
 import app.vibegram.extension.settings.VibeGramSettingsStore;
 import java.util.HashSet;
 import java.util.Set;
+import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 import org.telegram.ui.ActionBar.e;
 
 /**
  * Ghost Mode / Privacy runtime controller for Telegram Android 13.4.6 (build 74211).
  *
- * Registers the Level-1 "Приватность" category (opening VibeGramPrivacyGroupScreen)
- * and selectively blocks outgoing privacy-sensitive MTProto requests inside
- * ConnectionsManager.sendRequestInternal(TLObject, ...).
+ * Registers the Level-1 "Приватность" category (opening VibeGramPrivacyGroupScreen),
+ * selectively blocks outgoing privacy-sensitive MTProto requests inside
+ * ConnectionsManager.sendRequestInternal(TLObject, ...), pushes an immediate
+ * offline status when enabled, and optionally updates the local self-profile label.
  */
 public final class VibeGramGhostMode implements
         VibeGramSettingItem.ValueProvider,
@@ -25,9 +28,11 @@ public final class VibeGramGhostMode implements
     public static final String KEY_HIDE_TYPING = "ghost_hide_typing";
     public static final String KEY_HIDE_STORY_VIEWS = "ghost_hide_story_views";
     public static final String KEY_HIDE_ONLINE = "ghost_hide_online";
+    public static final String KEY_HIDE_LOCAL_ONLINE = "ghost_hide_local_online";
 
     private static final boolean DEFAULT_MASTER = false;
     private static final boolean DEFAULT_SUB_OPTION = true;
+    private static final int MAX_ACCOUNTS = 4;
 
     // Verified in resources.arsc of Telegram Android 13.4.6 (build 74211): drawable/settings_privacy.
     private static final int ICON_SETTINGS_PRIVACY = 0x7f0807e4;
@@ -60,6 +65,7 @@ public final class VibeGramGhostMode implements
     private static volatile boolean hideTyping = DEFAULT_SUB_OPTION;
     private static volatile boolean hideStoryViews = DEFAULT_SUB_OPTION;
     private static volatile boolean hideOnline = DEFAULT_SUB_OPTION;
+    private static volatile boolean hideLocalOnline = DEFAULT_SUB_OPTION;
 
     private VibeGramGhostMode() {
     }
@@ -78,6 +84,11 @@ public final class VibeGramGhostMode implements
                 DEFAULT_SUB_OPTION
         );
         hideOnline = VibeGramSettingsStore.getBoolean(context, KEY_HIDE_ONLINE, DEFAULT_SUB_OPTION);
+        hideLocalOnline = VibeGramSettingsStore.getBoolean(
+                context,
+                KEY_HIDE_LOCAL_ONLINE,
+                DEFAULT_SUB_OPTION
+        );
 
         VibeGramSettingsRegistry.registerPatchModule("ghost_mode");
         VibeGramSettingsRegistry.registerResetListener(INSTANCE);
@@ -97,7 +108,7 @@ public final class VibeGramGhostMode implements
                 VibeGramSettingsRegistry.CATEGORY_PRIVACY,
                 "vibegram_privacy_master",
                 "Режим призрака",
-                "Главный переключатель. Когда выключен, Telegram отправляет статусы прочтения, набора и «в сети» как обычно.",
+                "Главный переключатель. При включении сразу отправляет на сервер статус «не в сети» и блокирует выбранные ниже события.",
                 VibeGramSettingItem.toggle(
                         KEY_MASTER,
                         "Режим призрака",
@@ -106,6 +117,9 @@ public final class VibeGramGhostMode implements
                             @Override
                             public void onToggle(Context ctx, boolean newValue) {
                                 masterEnabled = newValue;
+                                if (newValue && hideOnline) {
+                                    pushOfflineNow();
+                                }
                             }
                         }
                 )
@@ -166,7 +180,7 @@ public final class VibeGramGhostMode implements
                 VibeGramSettingsRegistry.CATEGORY_PRIVACY,
                 "vibegram_privacy_filters",
                 "Что скрывать",
-                "Применяется мгновенно без перезапуска Telegram. Отправка собственного сообщения всё равно может обновить ваш статус на сервере.",
+                null,
                 VibeGramSettingItem.toggle(
                         KEY_HIDE_ONLINE,
                         "Не отправлять статус «в сети»",
@@ -175,6 +189,26 @@ public final class VibeGramGhostMode implements
                             @Override
                             public void onToggle(Context ctx, boolean newValue) {
                                 hideOnline = newValue;
+                                if (newValue && masterEnabled) {
+                                    pushOfflineNow();
+                                }
+                            }
+                        }
+                )
+        );
+        VibeGramSettingsRegistry.registerSectionItem(
+                VibeGramSettingsRegistry.CATEGORY_PRIVACY,
+                "vibegram_privacy_filters",
+                "Что скрывать",
+                "Применяется мгновенно без перезапуска Telegram. Отправка собственного сообщения всё равно может обновить ваш статус на сервере.",
+                VibeGramSettingItem.toggle(
+                        KEY_HIDE_LOCAL_ONLINE,
+                        "Показывать «Режим призрака» в профиле",
+                        DEFAULT_SUB_OPTION,
+                        new VibeGramSettingItem.OnToggleListener() {
+                            @Override
+                            public void onToggle(Context ctx, boolean newValue) {
+                                hideLocalOnline = newValue;
                             }
                         }
                 )
@@ -226,6 +260,52 @@ public final class VibeGramGhostMode implements
         return false;
     }
 
+    /**
+     * Optional local status override for LocaleController.formatUserStatus(account, user, isOnline, ...).
+     * Returns a non-null label only for the local user (user.self == true) when Ghost Mode hides online status.
+     */
+    public static String getLocalSelfStatus(TLRPC.User user, boolean[] isOnline) {
+        if (!masterEnabled || !hideOnline || !hideLocalOnline || user == null) {
+            return null;
+        }
+        try {
+            if (!user.self) {
+                return null;
+            }
+            if (isOnline != null && isOnline.length > 0) {
+                isOnline[0] = false;
+            }
+            return "Режим призрака";
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * Local status override for ProfileActivity's direct self-profile R.string.Online lookup.
+     */
+    public static String overrideLocalProfileOnline(String original) {
+        if (masterEnabled && hideOnline && hideLocalOnline) {
+            return "Режим призрака";
+        }
+        return original;
+    }
+
+    private static void pushOfflineNow() {
+        for (int account = 0; account < MAX_ACCOUNTS; account++) {
+            try {
+                ConnectionsManager cm = ConnectionsManager.getInstance(account);
+                if (cm == null) {
+                    continue;
+                }
+                TL_account.updateStatus req = new TL_account.updateStatus();
+                req.offline = true;
+                cm.sendRequest(req, null);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
     @Override
     public e createScreen(String categoryId) {
         return new VibeGramPrivacyGroupScreen();
@@ -238,6 +318,7 @@ public final class VibeGramGhostMode implements
         hideTyping = DEFAULT_SUB_OPTION;
         hideStoryViews = DEFAULT_SUB_OPTION;
         hideOnline = DEFAULT_SUB_OPTION;
+        hideLocalOnline = DEFAULT_SUB_OPTION;
     }
 
     @Override

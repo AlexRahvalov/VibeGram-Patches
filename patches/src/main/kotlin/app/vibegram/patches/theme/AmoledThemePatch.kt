@@ -21,7 +21,7 @@ import com.android.tools.smali.dexlib2.Opcode
 val amoledThemePatch = patch(
     name = "AMOLED Theme",
     description = "True-black AMOLED theme across Telegram and VibeGram Settings with a live toggle.",
-    default = false
+    default = true
 ) {
     compatibleWith(
         Compatibility(
