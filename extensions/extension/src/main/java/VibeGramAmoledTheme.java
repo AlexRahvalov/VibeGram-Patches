@@ -1,25 +1,31 @@
 import android.content.Context;
 import android.util.SparseArray;
 import app.vibegram.extension.settings.VibeGramSettingItem;
+import app.vibegram.extension.settings.VibeGramSettingsCategory;
 import app.vibegram.extension.settings.VibeGramSettingsRegistry;
 import app.vibegram.extension.settings.VibeGramSettingsStore;
 import java.util.HashMap;
 import java.util.Map;
+import org.telegram.ui.ActionBar.e;
 
 /**
  * Full-app AMOLED theme runtime controller for Telegram Android 13.4.6 (build 74211).
  *
- * Kept in the unnamed package solely because Telegram's Theme (Lhjb), ThemeInfo (Lgjb),
- * ResourcesProvider (Ldjb), and key-name table (Lcve) reside in the unnamed package in DEX.
- *
- * Only overrides surface/background colors when BOTH:
- *   1. The user toggle ("amoled_theme") in VibeGram Settings is enabled, AND
- *   2. Telegram's active theme (or local ResourcesProvider) is dark.
- * Light themes stay untouched.
+ * Registers the Level-1 "Оформление" category (opening VibeGramAppearanceGroupScreen)
+ * with its "Тема" and "Состояние" sections, and shares its live AMOLED state with the
+ * root screen subtitle and the "О патче" group screen.
  */
-public final class VibeGramAmoledTheme implements VibeGramSettingItem.OnToggleListener {
+public final class VibeGramAmoledTheme implements
+        VibeGramSettingItem.OnToggleListener,
+        VibeGramSettingItem.ValueProvider,
+        VibeGramSettingsCategory.ScreenFactory {
     public static final String PREF_KEY = "amoled_theme";
     private static final boolean DEFAULT_ENABLED = true;
+
+    // Verified in resources.arsc of Telegram Android 13.4.6 (build 74211): drawable/settings_chat.
+    private static final int ICON_SETTINGS_CHAT = 0x7f0807d6;
+    private static final int APPEARANCE_COLOR_TOP = 0xFF8B5CF6;
+    private static final int APPEARANCE_COLOR_BOTTOM = 0xFF6D28D9;
 
     private static final int PURE_BLACK = 0xFF000000;
     private static final int SECTION_CARD = 0xFF0E0E0E;
@@ -54,10 +60,23 @@ public final class VibeGramAmoledTheme implements VibeGramSettingItem.OnToggleLi
         }
         initialized = true;
         enabled = VibeGramSettingsStore.getBoolean(context, PREF_KEY, DEFAULT_ENABLED);
-        VibeGramSettingsRegistry.registerItem(
-                "vibegram_appearance",
+
+        VibeGramSettingsRegistry.setThemeModeProvider(INSTANCE);
+        VibeGramSettingsRegistry.registerCategory(
+                VibeGramSettingsRegistry.CATEGORY_APPEARANCE,
                 "Оформление",
-                "Абсолютно чёрный фон (#000000) для тёмных тем во всём Telegram, включая раздел VibeGram.",
+                INSTANCE,
+                "settings_chat",
+                ICON_SETTINGS_CHAT,
+                APPEARANCE_COLOR_TOP,
+                APPEARANCE_COLOR_BOTTOM,
+                INSTANCE
+        );
+        VibeGramSettingsRegistry.registerSectionItem(
+                VibeGramSettingsRegistry.CATEGORY_APPEARANCE,
+                "vibegram_appearance_theme",
+                "Тема",
+                "Абсолютно чёрный фон (#000000) и тёмные карточки для тёмных тем во всём Telegram, включая экраны VibeGram.",
                 VibeGramSettingItem.toggle(
                         PREF_KEY,
                         "AMOLED-тема",
@@ -65,6 +84,46 @@ public final class VibeGramAmoledTheme implements VibeGramSettingItem.OnToggleLi
                         INSTANCE
                 )
         );
+        VibeGramSettingsRegistry.registerSectionItem(
+                VibeGramSettingsRegistry.CATEGORY_APPEARANCE,
+                "vibegram_appearance_state",
+                "Состояние",
+                "В светлой теме Telegram режим AMOLED автоматически отключается, чтобы сохранить читаемость.",
+                VibeGramSettingItem.info(
+                        "vibegram_appearance_mode_status",
+                        "Режим оформления",
+                        INSTANCE
+                )
+        );
+        VibeGramSettingsRegistry.registerSectionItem(
+                VibeGramSettingsRegistry.CATEGORY_APPEARANCE,
+                "vibegram_appearance_state",
+                "Состояние",
+                null,
+                VibeGramSettingItem.info(
+                        "vibegram_appearance_tg_theme_status",
+                        "Тема Telegram",
+                        new VibeGramSettingItem.ValueProvider() {
+                            @Override
+                            public CharSequence getValue(Context ctx) {
+                                return isCurrentTelegramThemeDark() ? "Тёмная" : "Светлая";
+                            }
+                        }
+                )
+        );
+    }
+
+    @Override
+    public e createScreen(String categoryId) {
+        return new VibeGramAppearanceGroupScreen();
+    }
+
+    @Override
+    public CharSequence getValue(Context context) {
+        boolean active = context != null
+                ? VibeGramSettingsStore.getBoolean(context, PREF_KEY, enabled)
+                : enabled;
+        return active ? "AMOLED" : "Тема Telegram";
     }
 
     @Override
@@ -119,6 +178,15 @@ public final class VibeGramAmoledTheme implements VibeGramSettingItem.OnToggleLi
             return 0;
         }
         return isDark(provider, current) ? SECTION_CARD : 0;
+    }
+
+    private static boolean isCurrentTelegramThemeDark() {
+        try {
+            gjb current = hjb.I;
+            return current != null && current.o();
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private static boolean isDark(djb provider, gjb current) {
