@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0-dev.1 (2026-12-26)
+
+### Added
+- Push immediate offline status when enabling Ghost Mode.
+- Add toggle to display Ghost Mode status in the local Profile screen.
+- Add module count and live reset-all-settings action in About.
+- Add shared Chats category foundation and deterministic category ordering.
+
 ## 0.1.0-dev.6 (2026-12-26)
 
 ### Added

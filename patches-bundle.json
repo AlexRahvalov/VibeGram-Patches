@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-26T10:36:00",
-  "description": "## 0.1.0-dev.6 (2026-12-26)\n\n### Added\n- Add Ghost Mode patch to block outgoing read receipts, typing status, story views, and online status.\n- Add Privacy category screen to VibeGram Settings with a master toggle, four individual filters, and live status summary.",
-  "download_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/download/v0.1.0-dev.6/patches-0.1.0-dev.6.mpp",
+  "created_at": "2026-12-26T11:30:35",
+  "description": "## 0.2.0-dev.1 (2026-12-26)\n\n### Added\n- Push immediate offline status when enabling Ghost Mode.\n- Add toggle to display Ghost Mode status in the local Profile screen.\n- Add module count and live reset-all-settings action in About.\n- Add shared Chats category foundation and deterministic category ordering.",
+  "download_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/download/v0.2.0-dev.1/patches-0.2.0-dev.1.mpp",
   "signature_download_url": "",
-  "page_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/tag/v0.1.0-dev.6",
-  "version": "0.1.0-dev.6"
+  "page_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/tag/v0.2.0-dev.1",
+  "version": "0.2.0-dev.1"
 }
