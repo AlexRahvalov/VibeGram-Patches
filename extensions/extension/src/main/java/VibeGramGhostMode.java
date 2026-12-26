@@ -4,6 +4,7 @@ import app.vibegram.extension.settings.VibeGramSettingItem;
 import app.vibegram.extension.settings.VibeGramSettingsCategory;
 import app.vibegram.extension.settings.VibeGramSettingsRegistry;
 import app.vibegram.extension.settings.VibeGramSettingsStore;
+import app.vibegram.extension.settings.VibeGramStrings;
 import java.util.HashSet;
 import java.util.Set;
 import org.telegram.tgnet.ConnectionsManager;
@@ -89,6 +90,7 @@ public final class VibeGramGhostMode implements
             return;
         }
         initialized = true;
+        VibeGramLocale.install();
         masterEnabled = VibeGramSettingsStore.getBoolean(context, KEY_MASTER, DEFAULT_MASTER);
         hideRead = VibeGramSettingsStore.getBoolean(context, KEY_HIDE_READ, DEFAULT_SUB_OPTION);
         hideTyping = VibeGramSettingsStore.getBoolean(context, KEY_HIDE_TYPING, DEFAULT_SUB_OPTION);
@@ -117,7 +119,7 @@ public final class VibeGramGhostMode implements
 
         VibeGramSettingsRegistry.registerCategory(
                 VibeGramSettingsRegistry.CATEGORY_PRIVACY,
-                "Приватность",
+                VibeGramStrings.text("Приватность", "Privacy"),
                 INSTANCE,
                 "settings_privacy",
                 ICON_SETTINGS_PRIVACY,
@@ -129,11 +131,14 @@ public final class VibeGramGhostMode implements
         VibeGramSettingsRegistry.registerSectionItem(
                 VibeGramSettingsRegistry.CATEGORY_PRIVACY,
                 "vibegram_privacy_master",
-                "Режим призрака",
-                "Главный переключатель. При включении сразу отправляет на сервер статус «не в сети» и блокирует выбранные ниже события.",
+                VibeGramStrings.text("Режим призрака", "Ghost Mode"),
+                VibeGramStrings.text(
+                        "Главный переключатель. При включении сразу отправляет на сервер статус «не в сети» и блокирует выбранные ниже события.",
+                        "Master switch. Immediately pushes an offline status on enable and blocks the events selected below."
+                ),
                 VibeGramSettingItem.toggle(
                         KEY_MASTER,
-                        "Режим призрака",
+                        VibeGramStrings.text("Режим призрака", "Ghost Mode"),
                         DEFAULT_MASTER,
                         new VibeGramSettingItem.OnToggleListener() {
                             @Override
@@ -150,11 +155,11 @@ public final class VibeGramGhostMode implements
         VibeGramSettingsRegistry.registerSectionItem(
                 VibeGramSettingsRegistry.CATEGORY_PRIVACY,
                 "vibegram_privacy_filters",
-                "Что скрывать",
+                VibeGramStrings.text("Что скрывать", "Hide activity"),
                 null,
                 VibeGramSettingItem.toggle(
                         KEY_HIDE_READ,
-                        "Не отправлять «прочитано»",
+                        VibeGramStrings.text("Не отправлять «прочитано»", "Hide read receipts"),
                         DEFAULT_SUB_OPTION,
                         new VibeGramSettingItem.OnToggleListener() {
                             @Override
@@ -167,11 +172,11 @@ public final class VibeGramGhostMode implements
         VibeGramSettingsRegistry.registerSectionItem(
                 VibeGramSettingsRegistry.CATEGORY_PRIVACY,
                 "vibegram_privacy_filters",
-                "Что скрывать",
+                VibeGramStrings.text("Что скрывать", "Hide activity"),
                 null,
                 VibeGramSettingItem.toggle(
                         KEY_HIDE_TYPING,
-                        "Не отправлять «печатает…»",
+                        VibeGramStrings.text("Не отправлять «печатает…»", "Hide typing status"),
                         DEFAULT_SUB_OPTION,
                         new VibeGramSettingItem.OnToggleListener() {
                             @Override
@@ -184,11 +189,11 @@ public final class VibeGramGhostMode implements
         VibeGramSettingsRegistry.registerSectionItem(
                 VibeGramSettingsRegistry.CATEGORY_PRIVACY,
                 "vibegram_privacy_filters",
-                "Что скрывать",
+                VibeGramStrings.text("Что скрывать", "Hide activity"),
                 null,
                 VibeGramSettingItem.toggle(
                         KEY_HIDE_STORY_VIEWS,
-                        "Скрывать просмотр историй",
+                        VibeGramStrings.text("Скрывать просмотр историй", "Hide story views"),
                         DEFAULT_SUB_OPTION,
                         new VibeGramSettingItem.OnToggleListener() {
                             @Override
@@ -201,11 +206,11 @@ public final class VibeGramGhostMode implements
         VibeGramSettingsRegistry.registerSectionItem(
                 VibeGramSettingsRegistry.CATEGORY_PRIVACY,
                 "vibegram_privacy_filters",
-                "Что скрывать",
+                VibeGramStrings.text("Что скрывать", "Hide activity"),
                 null,
                 VibeGramSettingItem.toggle(
                         KEY_HIDE_ONLINE,
-                        "Не отправлять статус «в сети»",
+                        VibeGramStrings.text("Не отправлять статус «в сети»", "Hide online status"),
                         DEFAULT_SUB_OPTION,
                         new VibeGramSettingItem.OnToggleListener() {
                             @Override
@@ -221,11 +226,17 @@ public final class VibeGramGhostMode implements
         VibeGramSettingsRegistry.registerSectionItem(
                 VibeGramSettingsRegistry.CATEGORY_PRIVACY,
                 "vibegram_privacy_filters",
-                "Что скрывать",
-                "Применяется мгновенно без перезапуска Telegram.",
+                VibeGramStrings.text("Что скрывать", "Hide activity"),
+                VibeGramStrings.text(
+                        "Применяется мгновенно без перезапуска Telegram.",
+                        "Applies immediately without restarting Telegram."
+                ),
                 VibeGramSettingItem.toggle(
                         KEY_HIDE_LOCAL_ONLINE,
-                        "Показывать «Режим призрака» в профиле",
+                        VibeGramStrings.text(
+                                "Показывать «Режим призрака» в профиле",
+                                "Show \"Ghost Mode\" in profile"
+                        ),
                         DEFAULT_SUB_OPTION,
                         new VibeGramSettingItem.OnToggleListener() {
                             @Override
@@ -239,11 +250,14 @@ public final class VibeGramGhostMode implements
         VibeGramSettingsRegistry.registerSectionItem(
                 VibeGramSettingsRegistry.CATEGORY_PRIVACY,
                 "vibegram_privacy_deferred",
-                "Отложенная отправка",
+                VibeGramStrings.text("Отложенная отправка", "Deferred send"),
                 null,
                 VibeGramSettingItem.toggle(
                         KEY_DEFERRED_SEND,
-                        "Отправлять сообщения отложенно",
+                        VibeGramStrings.text(
+                                "Отправлять сообщения отложенно",
+                                "Send messages deferred"
+                        ),
                         DEFAULT_SUB_OPTION,
                         new VibeGramSettingItem.OnToggleListener() {
                             @Override
@@ -256,11 +270,14 @@ public final class VibeGramGhostMode implements
         VibeGramSettingsRegistry.registerSectionItem(
                 VibeGramSettingsRegistry.CATEGORY_PRIVACY,
                 "vibegram_privacy_deferred",
-                "Отложенная отправка",
-                "При активном «Режиме призрака» сообщения отправляются как отложенные на выбранную задержку, чтобы отправка не переводила аккаунт в «в сети». Не применяется в «Избранном», секретных чатах и ботах.",
+                VibeGramStrings.text("Отложенная отправка", "Deferred send"),
+                VibeGramStrings.text(
+                        "При активном «Режиме призрака» сообщения отправляются как отложенные на выбранную задержку, чтобы отправка не переводила аккаунт в «в сети». Не применяется в «Избранном», секретных чатах и ботах.",
+                        "When Ghost Mode is on, outgoing messages are scheduled by the chosen delay so sending keeps your account offline. Skipped in Saved Messages, secret chats, and bots."
+                ),
                 VibeGramSettingItem.action(
                         KEY_DEFERRED_DELAY_SEC,
-                        "Задержка отправки",
+                        VibeGramStrings.text("Задержка отправки", "Send delay"),
                         new VibeGramSettingItem.ValueProvider() {
                             @Override
                             public CharSequence getValue(Context ctx) {
@@ -271,7 +288,7 @@ public final class VibeGramGhostMode implements
                                                 deferredDelaySec
                                         ))
                                         : deferredDelaySec;
-                                return sec + " сек";
+                                return sec + VibeGramStrings.pick(" сек", "s");
                             }
                         },
                         new VibeGramSettingItem.OnActionClickListener() {
@@ -299,11 +316,11 @@ public final class VibeGramGhostMode implements
         VibeGramSettingsRegistry.registerSectionItem(
                 VibeGramSettingsRegistry.CATEGORY_PRIVACY,
                 "vibegram_privacy_status",
-                "Состояние",
+                VibeGramStrings.text("Состояние", "Status"),
                 null,
                 VibeGramSettingItem.info(
                         "vibegram_privacy_summary",
-                        "Статус",
+                        VibeGramStrings.text("Статус", "Status"),
                         new VibeGramSettingItem.ValueProvider() {
                             @Override
                             public CharSequence getValue(Context ctx) {
@@ -428,7 +445,8 @@ public final class VibeGramGhostMode implements
             if (isOnline != null && isOnline.length > 0) {
                 isOnline[0] = false;
             }
-            return "Режим призрака";
+            VibeGramLocale.install();
+            return VibeGramStrings.pick("Режим призрака", "Ghost Mode");
         } catch (Throwable ignored) {
             return null;
         }
@@ -439,7 +457,8 @@ public final class VibeGramGhostMode implements
      */
     public static String overrideLocalProfileOnline(String original) {
         if (masterEnabled && hideOnline && hideLocalOnline) {
-            return "Режим призрака";
+            VibeGramLocale.install();
+            return VibeGramStrings.pick("Режим призрака", "Ghost Mode");
         }
         return original;
     }
@@ -505,7 +524,9 @@ public final class VibeGramGhostMode implements
                 ? VibeGramSettingsStore.getBoolean(context, KEY_MASTER, masterEnabled)
                 : masterEnabled;
         if (!active) {
-            return compact ? "Выкл" : "Выключен";
+            return compact
+                    ? VibeGramStrings.pick("Выкл", "Off")
+                    : VibeGramStrings.pick("Выключен", "Disabled");
         }
         int count = 0;
         if (context != null ? VibeGramSettingsStore.getBoolean(context, KEY_HIDE_READ, hideRead) : hideRead) {
@@ -527,8 +548,12 @@ public final class VibeGramGhostMode implements
             count++;
         }
         if (count == 0) {
-            return compact ? "Фильтры выкл" : "Без активных фильтров";
+            return compact
+                    ? VibeGramStrings.pick("Фильтры выкл", "Filters off")
+                    : VibeGramStrings.pick("Без активных фильтров", "No active filters");
         }
-        return compact ? ("Режим призрака (" + count + "/5)") : ("Включён (" + count + "/5)");
+        return compact
+                ? (VibeGramStrings.pick("Режим призрака (", "Ghost Mode (") + count + "/5)")
+                : (VibeGramStrings.pick("Включён (", "Enabled (") + count + "/5)");
     }
 }

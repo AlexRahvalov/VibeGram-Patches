@@ -2,6 +2,7 @@ import android.content.Context;
 import app.vibegram.extension.settings.VibeGramSettingItem;
 import app.vibegram.extension.settings.VibeGramSettingsRegistry;
 import app.vibegram.extension.settings.VibeGramSettingsStore;
+import app.vibegram.extension.settings.VibeGramStrings;
 
 /**
  * Runtime controller for Hide Sponsored Messages (channel ads, video ads, feed ads)
@@ -28,6 +29,7 @@ public final class VibeGramSponsoredMessages implements
             return;
         }
         initialized = true;
+        VibeGramLocale.install();
         enabled = VibeGramSettingsStore.getBoolean(context, PREF_KEY, DEFAULT_ENABLED);
 
         VibeGramSettingsRegistry.registerPatchModule("hide_sponsored_messages");
@@ -37,11 +39,14 @@ public final class VibeGramSponsoredMessages implements
         VibeGramSettingsRegistry.registerSectionItem(
                 VibeGramSettingsRegistry.CATEGORY_CHATS,
                 "vibegram_chats_ads",
-                "Реклама",
-                "Скрывает спонсируемые сообщения в каналах, видеорекламу и рекламные карточки в ленте без перезапуска Telegram.",
+                VibeGramStrings.text("Реклама", "Ads"),
+                VibeGramStrings.text(
+                        "Скрывает спонсируемые сообщения в каналах, видеорекламу и рекламные карточки в ленте без перезапуска Telegram.",
+                        "Hides channel sponsored messages, video ads, and feed ads without restarting Telegram."
+                ),
                 VibeGramSettingItem.toggle(
                         PREF_KEY,
-                        "Скрывать рекламу в каналах",
+                        VibeGramStrings.text("Скрывать рекламу в каналах", "Hide channel ads"),
                         DEFAULT_ENABLED,
                         INSTANCE
                 )

@@ -2,6 +2,7 @@
 -dontobfuscate
 
 # Keep VibeGram extension entry points, multi-level screens, and extensible settings API.
+-keep class VibeGramLocale { *; }
 -keep class VibeGramSettingsBridge { *; }
 -keep class VibeGramSettingsBridge$* { *; }
 -keep class VibeGramSettingsScreen { *; }

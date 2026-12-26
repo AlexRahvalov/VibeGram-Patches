@@ -6,6 +6,7 @@ import app.vibegram.extension.settings.VibeGramSettingsCategory;
 import app.vibegram.extension.settings.VibeGramSettingsRegistry;
 import app.vibegram.extension.settings.VibeGramSettingsSection;
 import app.vibegram.extension.settings.VibeGramSettingsStore;
+import app.vibegram.extension.settings.VibeGramStrings;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -46,11 +47,14 @@ public class VibeGramSettingsGroupScreen extends s4c implements Runnable {
 
     @Override
     public CharSequence a0() {
+        VibeGramLocale.install();
         VibeGramSettingsCategory category = VibeGramSettingsRegistry.getCategory(categoryId);
         if (category != null && category.getTitle() != null) {
             return category.getTitle();
         }
-        return fallbackTitle != null ? fallbackTitle : "Настройки VibeGram";
+        return fallbackTitle != null
+                ? fallbackTitle
+                : VibeGramStrings.pick("Настройки VibeGram", "VibeGram Settings");
     }
 
     @Override
@@ -81,6 +85,7 @@ public class VibeGramSettingsGroupScreen extends s4c implements Runnable {
         if (items == null) {
             return;
         }
+        VibeGramLocale.install();
         renderedItems.clear();
         VibeGramSettingsCategory category = VibeGramSettingsRegistry.getCategory(categoryId);
         if (category == null) {

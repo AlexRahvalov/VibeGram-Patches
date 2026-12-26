@@ -2,6 +2,7 @@ import android.content.Context;
 import app.vibegram.extension.settings.VibeGramSettingItem;
 import app.vibegram.extension.settings.VibeGramSettingsRegistry;
 import app.vibegram.extension.settings.VibeGramSettingsStore;
+import app.vibegram.extension.settings.VibeGramStrings;
 
 /**
  * Runtime controller for Unlock Content Restrictions (noforwards copy/forward/save
@@ -30,6 +31,7 @@ public final class VibeGramContentRestrictions implements
             return;
         }
         initialized = true;
+        VibeGramLocale.install();
         copyForwardUnlocked = VibeGramSettingsStore.getBoolean(
                 context,
                 KEY_COPY_FORWARD,
@@ -48,11 +50,14 @@ public final class VibeGramContentRestrictions implements
         VibeGramSettingsRegistry.registerSectionItem(
                 VibeGramSettingsRegistry.CATEGORY_CHATS,
                 "vibegram_chats_restrictions",
-                "Ограничения контента",
+                VibeGramStrings.text("Ограничения контента", "Content restrictions"),
                 null,
                 VibeGramSettingItem.toggle(
                         KEY_COPY_FORWARD,
-                        "Разрешить копирование и пересылку",
+                        VibeGramStrings.text(
+                                "Разрешить копирование и пересылку",
+                                "Allow copy and forward"
+                        ),
                         DEFAULT_ENABLED,
                         new VibeGramSettingItem.OnToggleListener() {
                             @Override
@@ -65,11 +70,14 @@ public final class VibeGramContentRestrictions implements
         VibeGramSettingsRegistry.registerSectionItem(
                 VibeGramSettingsRegistry.CATEGORY_CHATS,
                 "vibegram_chats_restrictions",
-                "Ограничения контента",
-                "Снимает запрет на копирование текста, сохранение медиа и создание скриншотов в защищённых чатах и каналах.",
+                VibeGramStrings.text("Ограничения контента", "Content restrictions"),
+                VibeGramStrings.text(
+                        "Снимает запрет на копирование текста, сохранение медиа и создание скриншотов в защищённых чатах и каналах.",
+                        "Removes copy, media saving, forwarding, and screenshot restrictions in protected chats and channels."
+                ),
                 VibeGramSettingItem.toggle(
                         KEY_SCREENSHOTS,
-                        "Разрешить скриншоты",
+                        VibeGramStrings.text("Разрешить скриншоты", "Allow screenshots"),
                         DEFAULT_ENABLED,
                         new VibeGramSettingItem.OnToggleListener() {
                             @Override
