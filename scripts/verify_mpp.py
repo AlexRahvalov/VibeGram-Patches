@@ -187,6 +187,9 @@ def main() -> int:
                 "patch_modules": [pd["class"] for pd in patch_descriptors],
                 "extension_class_count": len(ext_classes),
             }
+            parent_dir = os.path.dirname(args.write_patches_list)
+            if parent_dir:
+                os.makedirs(parent_dir, exist_ok=True)
             with open(args.write_patches_list, "w", encoding="utf-8") as out:
                 json.dump(payload, out, indent=2, ensure_ascii=False)
                 out.write("\n")
