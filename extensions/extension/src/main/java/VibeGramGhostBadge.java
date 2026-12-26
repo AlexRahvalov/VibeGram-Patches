@@ -79,10 +79,11 @@ public final class VibeGramGhostBadge implements
         VibeGramSettingsRegistry.registerPatchModule("ghost_mode_indicator");
         VibeGramSettingsRegistry.registerResetListener(INSTANCE);
         VibeGramGhostMode.registerStateListener(INSTANCE);
+        VibeGramSettingsRegistry.ensureAppearanceCategory();
 
         VibeGramSettingsRegistry.registerSectionItem(
-                VibeGramSettingsRegistry.CATEGORY_PRIVACY,
-                "vibegram_privacy_indicator",
+                VibeGramSettingsRegistry.CATEGORY_APPEARANCE,
+                "vibegram_appearance_indicator",
                 VibeGramStrings.text("Индикатор", "Indicator"),
                 VibeGramStrings.text(
                         "При активном «Режиме призрака» добавляет значок 👻 в заголовки «Чатов» и «Контактов», а также рядом с именем в «Настройках» и «Профиле» без замены вашего эмодзи-статуса.",

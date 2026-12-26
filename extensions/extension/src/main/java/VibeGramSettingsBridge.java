@@ -40,6 +40,14 @@ public final class VibeGramSettingsBridge {
                     }
                 }
         );
+        VibeGramSettingsRegistry.setAppearanceScreenFactory(
+                new VibeGramSettingsCategory.ScreenFactory() {
+                    @Override
+                    public e createScreen(String categoryId) {
+                        return new VibeGramAppearanceGroupScreen();
+                    }
+                }
+        );
     }
 
     private VibeGramSettingsBridge() {
