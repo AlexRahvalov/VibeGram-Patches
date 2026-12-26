@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.1 (2026-12-26)
+
+### Added
+- Added Edit history option directly in the chat message context menu (AyuGram-style) when a message has saved previous versions.
+- Labeled versions as Original and Edit #N with timestamps in the native dialog.
+
 ## 1.6.0 (2026-12-26)
 
 ### Added
