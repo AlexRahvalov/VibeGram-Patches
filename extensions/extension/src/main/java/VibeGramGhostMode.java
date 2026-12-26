@@ -107,6 +107,8 @@ public final class VibeGramGhostMode implements
     private static volatile WeakReference<e> lastContactsRef;
     private static volatile WeakReference<h7a> lastSettingsRef;
     private static volatile WeakReference<e> lastSelfProfileRef;
+    private static volatile Field actionBarField;
+    private static volatile Field currentAccountField;
     private static volatile Field simpleActionBarField;
     private static volatile Field dialogsHeaderField;
     private static volatile Field cc3TitleField;
@@ -706,7 +708,7 @@ public final class VibeGramGhostMode implements
         try {
             lastDialogsRef = new WeakReference<e>(fragment);
             boolean show = shouldShowGhostBadge();
-            a ab = fragment.actionBar;
+            a ab = getActionBar(fragment);
             if (ab != null) {
                 String cur = ab.getTitle();
                 String base = stripGhostTitleSuffix(cur);
@@ -824,7 +826,7 @@ public final class VibeGramGhostMode implements
                     }
                 }
             }
-            a ab = fragment.actionBar;
+            a ab = getActionBar(fragment);
             if (ab != null) {
                 String cur = ab.getTitle();
                 String base = stripGhostTitleSuffix(cur);
@@ -887,7 +889,8 @@ public final class VibeGramGhostMode implements
         }
         try {
             long selfId = 0L;
-            a6c userConfig = a6c.h(fragment.currentAccount);
+            int account = getFragmentAccount(fragment);
+            a6c userConfig = a6c.h(account);
             if (userConfig != null) {
                 selfId = userConfig.e();
             }
@@ -1041,6 +1044,45 @@ public final class VibeGramGhostMode implements
             }
         }
         return null;
+    }
+
+    private static a getActionBar(e fragment) {
+        try {
+            Field f = actionBarField;
+            if (f == null) {
+                f = e.class.getDeclaredField("actionBar");
+                f.setAccessible(true);
+                actionBarField = f;
+            }
+            Object val = f.get(fragment);
+            return val instanceof a ? (a) val : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static int getFragmentAccount(e fragment) {
+        try {
+            Field f = currentAccountField;
+            if (f == null) {
+                f = e.class.getDeclaredField("currentAccount");
+                f.setAccessible(true);
+                currentAccountField = f;
+            }
+            int acc = f.getInt(fragment);
+            if (acc >= 0 && acc < MAX_ACCOUNTS) {
+                return acc;
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            int selected = a6c.t0;
+            if (selected >= 0 && selected < MAX_ACCOUNTS) {
+                return selected;
+            }
+        } catch (Throwable ignored) {
+        }
+        return 0;
     }
 
     private static sga getSimpleActionBar(e fragment) {

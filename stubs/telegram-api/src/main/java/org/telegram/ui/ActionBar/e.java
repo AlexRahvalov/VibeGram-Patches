@@ -9,8 +9,6 @@ import android.view.View;
  * verified in Telegram Android 13.4.6 (build 74211). Never packaged into the extension DEX.
  */
 public abstract class e {
-    public int currentAccount;
-    public a actionBar;
     public View fragmentView;
 
     public e(Bundle arguments) {
