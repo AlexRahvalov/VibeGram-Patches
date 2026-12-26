@@ -39,7 +39,7 @@ public final class VibeGramSettingsRegistry {
         aboutItems.add(VibeGramSettingItem.info(
                 "vibegram_about_target",
                 "Целевая версия",
-                "Telegram 13.4.6 (74211)"
+                "13.4.6 (74211)"
         ));
         aboutItems.add(VibeGramSettingItem.info(
                 "vibegram_about_theme",

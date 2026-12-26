@@ -1,0 +1,250 @@
+import android.content.Context;
+import android.util.SparseArray;
+import app.vibegram.extension.settings.VibeGramSettingItem;
+import app.vibegram.extension.settings.VibeGramSettingsRegistry;
+import app.vibegram.extension.settings.VibeGramSettingsStore;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Full-app AMOLED theme runtime controller for Telegram Android 13.4.6 (build 74211).
+ *
+ * Kept in the unnamed package solely because Telegram's Theme (Lhjb), ThemeInfo (Lgjb),
+ * ResourcesProvider (Ldjb), and key-name table (Lcve) reside in the unnamed package in DEX.
+ *
+ * Only overrides surface/background colors when BOTH:
+ *   1. The user toggle ("amoled_theme") in VibeGram Settings is enabled, AND
+ *   2. Telegram's active theme (or local ResourcesProvider) is dark.
+ * Light themes stay untouched.
+ */
+public final class VibeGramAmoledTheme implements VibeGramSettingItem.OnToggleListener {
+    public static final String PREF_KEY = "amoled_theme";
+    private static final boolean DEFAULT_ENABLED = true;
+
+    private static final int PURE_BLACK = 0xFF000000;
+    private static final int SECTION_CARD = 0xFF0E0E0E;
+    private static final int ELEVATED_DARK = 0xFF0E0E0E;
+    private static final int POPUP_DARK = 0xFF101010;
+    private static final int BUBBLE_IN = 0xFF111111;
+    private static final int BUBBLE_IN_SELECTED = 0xFF1D1D1D;
+    private static final int SEARCH_DARK = 0xFF121212;
+    private static final int CODE_DARK = 0xFF161616;
+    private static final int PINNED_OVERLAY = 0xFF0A0A0A;
+    private static final int ACTION_PILL = 0xFF121212;
+    private static final int ACTION_PILL_PRESSED = 0xFF1E1E1E;
+    private static final int UNDO_DARK = 0xFF141414;
+    private static final int DIVIDER_DARK = 0xFF1A1A1A;
+    private static final int SEPARATOR_DARK = 0xFF1E1E1E;
+    private static final int SELECTOR_RIPPLE = 0x18FFFFFF;
+    private static final int GLASS_BLACK = 0xCC000000;
+
+    private static final VibeGramAmoledTheme INSTANCE = new VibeGramAmoledTheme();
+    private static final Object TABLE_LOCK = new Object();
+
+    private static volatile boolean initialized;
+    private static volatile boolean enabled = DEFAULT_ENABLED;
+    private static volatile int[] overrides;
+
+    private VibeGramAmoledTheme() {
+    }
+
+    public static void init(Context context) {
+        if (initialized) {
+            return;
+        }
+        initialized = true;
+        enabled = VibeGramSettingsStore.getBoolean(context, PREF_KEY, DEFAULT_ENABLED);
+        VibeGramSettingsRegistry.registerItem(
+                "vibegram_appearance",
+                "Оформление",
+                "Абсолютно чёрный фон (#000000) для тёмных тем во всём Telegram, включая раздел VibeGram.",
+                VibeGramSettingItem.toggle(
+                        PREF_KEY,
+                        "AMOLED-тема",
+                        DEFAULT_ENABLED,
+                        INSTANCE
+                )
+        );
+    }
+
+    @Override
+    public void onToggle(Context context, boolean newValue) {
+        enabled = newValue;
+        applyThemeLive();
+    }
+
+    /**
+     * Resolves an AMOLED color override for Theme.getColor(int, ResourcesProvider).
+     * Returns 0 when no override applies (all AMOLED colors have non-zero alpha).
+     */
+    public static int resolveColor(int key, djb provider) {
+        if (!enabled || key < 0) {
+            return 0;
+        }
+        gjb current = hjb.I;
+        if (current == null) {
+            return 0;
+        }
+        int[] table = overrides;
+        if (table == null) {
+            table = loadOverrides();
+        }
+        if (key >= table.length) {
+            return 0;
+        }
+        int color = table[key];
+        if (color == 0) {
+            return 0;
+        }
+        return isDark(provider, current) ? color : 0;
+    }
+
+    /**
+     * Resolves an AMOLED color override for Theme.getColor(boolean[], int, boolean).
+     */
+    public static int resolveColorNoProvider(int key) {
+        return resolveColor(key, null);
+    }
+
+    /**
+     * Resolves the subtle elevated OLED card color for Telegram 13.4.6's rounded settings
+     * cards (used in both Telegram Settings and VibeGram Settings) over a pure black canvas.
+     */
+    public static int resolveSectionCardColor(djb provider) {
+        if (!enabled) {
+            return 0;
+        }
+        gjb current = hjb.I;
+        if (current == null) {
+            return 0;
+        }
+        return isDark(provider, current) ? SECTION_CARD : 0;
+    }
+
+    private static boolean isDark(djb provider, gjb current) {
+        try {
+            if (provider != null) {
+                return provider.a();
+            }
+            return current.o();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static void applyThemeLive() {
+        try {
+            gjb current = hjb.I;
+            if (current != null) {
+                boolean night = current == hjb.J;
+                hjb.K1(current, night, current.Z, null);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static int[] loadOverrides() {
+        synchronized (TABLE_LOCK) {
+            if (overrides != null) {
+                return overrides;
+            }
+            int[] empty = new int[0];
+            try {
+                SparseArray names = cve.a();
+                if (names == null || names.size() == 0) {
+                    overrides = empty;
+                    return empty;
+                }
+                Map<String, Integer> palette = buildPaletteByKeyName();
+                int maxKey = 0;
+                int size = names.size();
+                for (int i = 0; i < size; i++) {
+                    int k = names.keyAt(i);
+                    if (k > maxKey) {
+                        maxKey = k;
+                    }
+                }
+                int[] table = new int[maxKey + 1];
+                for (int i = 0; i < size; i++) {
+                    int k = names.keyAt(i);
+                    Object rawName = names.valueAt(i);
+                    if (k >= 0 && rawName instanceof String) {
+                        Integer color = palette.get(rawName);
+                        if (color != null) {
+                            table[k] = color.intValue();
+                        }
+                    }
+                }
+                overrides = table;
+                return table;
+            } catch (Throwable ignored) {
+                return empty;
+            }
+        }
+    }
+
+    private static Map<String, Integer> buildPaletteByKeyName() {
+        Map<String, Integer> map = new HashMap<String, Integer>(64);
+
+        // Core pure-black canvases, bars, drawers, chat panels, and sheets
+        map.put("windowBackgroundWhite", PURE_BLACK);
+        map.put("windowBackgroundGray", PURE_BLACK);
+        map.put("windowBackgroundUnchecked", PURE_BLACK);
+        map.put("actionBarDefault", PURE_BLACK);
+        map.put("actionBarDefaultArchived", PURE_BLACK);
+        map.put("actionBarActionModeDefault", PURE_BLACK);
+        map.put("actionBarActionModeDefaultTop", PURE_BLACK);
+        map.put("chats_menuBackground", PURE_BLACK);
+        map.put("chats_menuTopBackground", PURE_BLACK);
+        map.put("chats_menuTopBackgroundCats", PURE_BLACK);
+        map.put("chats_archivePullDownBackground", PURE_BLACK);
+        map.put("chat_messagePanelBackground", PURE_BLACK);
+        map.put("chat_topPanelBackground", PURE_BLACK);
+        map.put("chat_emojiPanelBackground", PURE_BLACK);
+        map.put("chat_wallpaper", PURE_BLACK);
+        map.put("chat_wallpaper_gradient_to", PURE_BLACK);
+        map.put("key_chat_wallpaper_gradient_to2", PURE_BLACK);
+        map.put("key_chat_wallpaper_gradient_to3", PURE_BLACK);
+        map.put("chat_compact_background", PURE_BLACK);
+        map.put("chat_compact_backgroundGradient", PURE_BLACK);
+        map.put("dialogBackground", PURE_BLACK);
+        map.put("dialogTopBackground", PURE_BLACK);
+        map.put("inappPlayerBackground", PURE_BLACK);
+        map.put("player_background", PURE_BLACK);
+        map.put("iv_background", PURE_BLACK);
+        map.put("iv_navigationBackground", PURE_BLACK);
+        map.put("voipgroup_listViewBackground", PURE_BLACK);
+        map.put("voipgroup_listViewBackgroundUnscrolled", PURE_BLACK);
+        map.put("voipgroup_dialogBackground", PURE_BLACK);
+
+        // Elevated deep-OLED cards, popups, incoming bubbles, and secondary containers
+        map.put("dialogBackgroundGray", ELEVATED_DARK);
+        map.put("dialogSearchBackground", SEARCH_DARK);
+        map.put("graySection", ELEVATED_DARK);
+        map.put("table_background", ELEVATED_DARK);
+        map.put("iv_backgroundGray", ELEVATED_DARK);
+        map.put("actionBarDefaultSubmenuBackground", POPUP_DARK);
+        map.put("chat_inBubble", BUBBLE_IN);
+        map.put("chat_inBubbleSelected", BUBBLE_IN_SELECTED);
+        map.put("chat_inCodeBackground", CODE_DARK);
+        map.put("chat_inTableBackground", SEARCH_DARK);
+        map.put("chat_inArticleCodeBackground", CODE_DARK);
+        map.put("chats_pinnedOverlay", PINNED_OVERLAY);
+        map.put("profile_actionBackground", ACTION_PILL);
+        map.put("profile_actionPressedBackground", ACTION_PILL_PRESSED);
+        map.put("undo_background", UNDO_DARK);
+
+        // Telegram 13.4.6 Liquid Glass bars
+        map.put("glass_targetMainTabs", GLASS_BLACK);
+        map.put("glass_targetMainTopPanel", GLASS_BLACK);
+
+        // Hairline dividers and touch ripples
+        map.put("divider", DIVIDER_DARK);
+        map.put("actionBarDefaultSubmenuSeparator", SEPARATOR_DARK);
+        map.put("listSelectorSDK21", SELECTOR_RIPPLE);
+        map.put("actionBarDefaultSelector", SELECTOR_RIPPLE);
+        map.put("actionBarDefaultArchivedSelector", SELECTOR_RIPPLE);
+
+        return map;
+    }
+}
