@@ -147,6 +147,12 @@ public final class VibeGramSettingsScreen extends s4c {
         if (VibeGramSettingsRegistry.CATEGORY_APPEARANCE.equals(id)) {
             return new VibeGramAppearanceGroupScreen();
         }
+        if (VibeGramSettingsRegistry.CATEGORY_CHATS.equals(id)) {
+            return new VibeGramChatsGroupScreen();
+        }
+        if (VibeGramSettingsRegistry.CATEGORY_PRIVACY.equals(id)) {
+            return new VibeGramPrivacyGroupScreen();
+        }
         return new VibeGramSettingsGroupScreen(id, category.getTitle());
     }
 

@@ -85,4 +85,11 @@ public final class VibeGramSettingsStore {
             sp.edit().putInt(key, value).apply();
         }
     }
+
+    public static void clearAll(Context context) {
+        SharedPreferences sp = prefs(context);
+        if (sp != null) {
+            sp.edit().clear().apply();
+        }
+    }
 }

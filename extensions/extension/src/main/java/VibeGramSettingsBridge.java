@@ -21,11 +21,20 @@ public final class VibeGramSettingsBridge {
     private static final int FALLBACK_ICON_RES = 0x7f0807da;
 
     static {
+        VibeGramSettingsRegistry.registerPatchModule("vibegram_settings");
         VibeGramSettingsRegistry.setAboutScreenFactory(
                 new VibeGramSettingsCategory.ScreenFactory() {
                     @Override
                     public e createScreen(String categoryId) {
                         return new VibeGramAboutGroupScreen();
+                    }
+                }
+        );
+        VibeGramSettingsRegistry.setChatsScreenFactory(
+                new VibeGramSettingsCategory.ScreenFactory() {
+                    @Override
+                    public e createScreen(String categoryId) {
+                        return new VibeGramChatsGroupScreen();
                     }
                 }
         );
