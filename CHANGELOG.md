@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 (2026-12-26)
+
+- Add optional deferred message sending in Ghost Mode (10s, 15s, or 30s delay) so sending messages keeps your account offline.
+- Keep you inside the active chat after a Ghost Mode deferred send instead of jumping to Scheduled Messages.
+- Add native Deferred Send toggle and delay selector under VibeGram Settings -> Privacy.
+
 ## 1.0.1 (2026-12-26)
 
 ### Fixed

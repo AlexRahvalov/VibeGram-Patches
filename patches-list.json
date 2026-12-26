@@ -1,8 +1,8 @@
 {
   "bundle_name": "VibeGram Patches",
-  "version": "1.0.1",
-  "generated_at": "2026-12-26T12:37:31Z",
-  "sha256": "17d7a0a5192a54975bb6dc7d74445eed365fbfdf34a1391ab71aec0980d17066",
+  "version": "1.1.0",
+  "generated_at": "2026-12-26T13:04:41Z",
+  "sha256": "15ac9ab964443f3b9498ea413eac233f5ef3d89c9e7672d2b6063b33ee389862",
   "target": {
     "package": "org.telegram.messenger",
     "version": "13.4.6",
@@ -18,5 +18,5 @@
     "app.vibegram.patches.settings.VibeGramSettingsPatchKt",
     "app.vibegram.patches.theme.AmoledThemePatchKt"
   ],
-  "extension_class_count": 44
+  "extension_class_count": 47
 }
