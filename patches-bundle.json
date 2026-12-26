@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-26T11:54:35",
-  "description": "## 0.2.0-dev.5 (2026-12-26)\n\n### Added\n- Add Unlock Content Restrictions patch to allow copying, saving, and screenshots in protected chats and channels.\n- Add live toggles under VibeGram Settings -> Chats -> Content Restrictions.",
-  "download_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/download/v0.2.0-dev.5/patches-0.2.0-dev.5.mpp",
+  "created_at": "2026-12-26T11:59:35",
+  "description": "## 0.2.0-dev.6 (2026-12-26)\n\n### Added\n- Add Hide Stories patch to optionally hide the Stories shelf and avatar story rings via VibeGram Settings -> Chats -> Stories.",
+  "download_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/download/v0.2.0-dev.6/patches-0.2.0-dev.6.mpp",
   "signature_download_url": "",
-  "page_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/tag/v0.2.0-dev.5",
-  "version": "0.2.0-dev.5"
+  "page_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/tag/v0.2.0-dev.6",
+  "version": "0.2.0-dev.6"
 }

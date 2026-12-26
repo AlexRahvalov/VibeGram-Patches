@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0-dev.6 (2026-12-26)
+
+### Added
+- Add Hide Stories patch to optionally hide the Stories shelf and avatar story rings via VibeGram Settings -> Chats -> Stories.
+
 ## 0.2.0-dev.5 (2026-12-26)
 
 ### Added
