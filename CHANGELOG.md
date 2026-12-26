@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-dev.6 (2026-12-26)
+
+### Added
+- Add Ghost Mode patch to block outgoing read receipts, typing status, story views, and online status.
+- Add Privacy category screen to VibeGram Settings with a master toggle, four individual filters, and live status summary.
+
 ## 0.1.0-dev.5 (2026-12-26)
 
 ### Added
