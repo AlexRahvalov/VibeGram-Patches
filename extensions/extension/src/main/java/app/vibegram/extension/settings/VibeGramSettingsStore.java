@@ -2,6 +2,7 @@ package app.vibegram.extension.settings;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Process;
 
 /**
  * SharedPreferences-backed storage for VibeGram patch settings.
@@ -14,7 +15,7 @@ public final class VibeGramSettingsStore {
     }
 
     private static SharedPreferences prefs(Context context) {
-        if (context == null) {
+        if (context == null || Process.isIsolated()) {
             return null;
         }
         try {
