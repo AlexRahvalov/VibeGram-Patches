@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.0-dev.1 (2026-12-26)
+## 1.4.0 (2026-12-26)
 
 ### Changed
 - Reorganized VibeGram settings into Ghost Mode, Content, Appearance, and About categories.
