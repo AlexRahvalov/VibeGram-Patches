@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1-dev.2 (2026-12-26)
+
+- Keep Ghost Mode master section first in Privacy settings.
+- Skip SharedPreferences access in isolated child processes to avoid spurious warnings.
+- Refresh Chats 👻 header automatically after cold start and network reconnects.
+
 ## 1.3.1-dev.1 (2026-12-26)
 
 - Split Ghost Mode 👻 indicator into an independent Ghost Mode Indicator patch.
