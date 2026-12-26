@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0-dev.2 (2026-12-26)
+
+### Changed
+- Enable VibeGram Settings, AMOLED Theme, and Ghost Mode by default so Morphe Manager quick updates apply all core patches automatically.
+
 ## 0.2.0-dev.1 (2026-12-26)
 
 ### Added
