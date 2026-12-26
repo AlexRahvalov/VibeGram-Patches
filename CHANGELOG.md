@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0 (2026-12-26)
+
+### Added
+- Native multi-level VibeGram Settings hub (Privacy, Chats, Appearance, About) with live version display, module count, and live reset.
+- True-black AMOLED Theme across Telegram and VibeGram Settings with live toggle and light-theme protection.
+- Ghost Mode blocking read receipts, typing status, story views, and online status, with immediate offline push and local Profile status label.
+- Hide Sponsored Messages for channel ads, video ads, and feed ads.
+- Unlock Content Restrictions for copy/forward/save (noforwards) and screenshots (FLAG_SECURE).
+- Hide Stories to optionally hide the Stories shelf and avatar story rings.
+- Automated MPP integrity verification and SemVer release pipeline.
+
 <!--
 No release entries exist yet. Do not invent a version or date.
 Add an entry only as part of an explicitly authorized release.
