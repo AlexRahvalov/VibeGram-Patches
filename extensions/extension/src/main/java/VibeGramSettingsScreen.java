@@ -16,7 +16,7 @@ import java.util.List;
  * the unnamed package in DEX. All UI components and colors come directly from Telegram's
  * native Settings renderer and active Theme/ResourcesProvider.
  */
-public final class VibeGramSettingsScreen extends s4c {
+public final class VibeGramSettingsScreen extends s4c implements Runnable {
     private static final int ITEM_ID_BASE = 1000;
 
     private final SparseArray<VibeGramSettingItem> renderedItems =
@@ -145,14 +145,14 @@ public final class VibeGramSettingsScreen extends s4c {
         } else if (type == VibeGramSettingItem.Type.ACTION) {
             VibeGramSettingItem.OnActionClickListener listener = setting.getActionClickListener();
             if (listener != null) {
-                listener.onClick(context, new Runnable() {
-                    @Override
-                    public void run() {
-                        refreshList();
-                    }
-                });
+                listener.onClick(context, this);
             }
         }
+    }
+
+    @Override
+    public void run() {
+        refreshList();
     }
 
     @Override
