@@ -20,13 +20,14 @@
   - рантайм-контроллеры (`VibeGramLocale`, `VibeGramAmoledTheme`, `VibeGramGhostMode`, `VibeGramGhostBadge`, `VibeGramSponsoredMessages`, `VibeGramContentRestrictions`, `VibeGramHideStories`).
 - `stubs/telegram-api/` — `compileOnly`-заглушки Telegram `13.4.6 (74211)` (не попадают в DEX расширения).
 - `extensions/proguard-rules.pro` — `-dontobfuscate` и `-keep` для всех точек входа расширения.
-- `scripts/verify_mpp.py` — CI-проверка `.mpp` (манифест, версия, 0 утечек заглушек, 0 коллизий коротких имён классов, генерация `patches-list.json`).
+- `scripts/verify_mpp.py` — CI-проверка `.mpp` (манифест, версия, 0 утечек заглушек — список классов берётся из `stubs/telegram-api`, 0 коллизий коротких имён классов, генерация `patches-list.json`).
+- `scripts/lint_extension.py` — CI-проверка расширения: широкий `catch` обязан писать в `VibeGramLog` или пробрасывать исключение; юнит-тесты скриптов лежат в `scripts/test_*.py`.
 
 ## Навигация и контракты настроек
 
-1. **Уровень 1 (`VibeGramSettingsScreen`):** категории в фиксированном порядке (`Приватность` → `Чаты` → `Оформление` → `О патче`) с динамическими подзаголовками и нативными иконками Telegram.
-2. **Уровень 2 (`VibeGramSettingsGroupScreen`):** переходы через `presentFragment(...)` на стандартном стеке Telegram; закреплён детерминированный порядок секций в «Приватности» (`Режим призрака` → `Что скрывать` → `Отложенная отправка` → `Состояние`) и «Оформлении» (`Тема` → `Индикатор` → `Состояние`).
-3. **Изоляция модулей:** каждый патч инициализируется в `ApplicationLoader.onCreate()` (`Lorg/telegram/messenger/a;`) и регистрирует свой модуль, секции и `ResetListener`. Отключение отдельного патча при патчинге автоматически убирает его элементы из UI без поломки остальных.
+1. **Уровень 1 (`VibeGramSettingsScreen`):** категории в фиксированном порядке (`Режим призрака` → `Контент` → `Оформление` → `О патче`) с динамическими подзаголовками и единой подписью о мгновенном применении.
+2. **Уровень 2 (`VibeGramSettingsGroupScreen`):** переходы через `presentFragment(...)` на стандартном стеке Telegram; порядок секций внутри категорий задаётся декларативно числовым `order` в `VibeGramSettingsSection` без привязки к ID модулей в реестре.
+3. **Изоляция модулей:** каждый патч инициализируется в `ApplicationLoader.onCreate()` (`Lorg/telegram/messenger/a;`) и регистрирует свой модуль, секции, `ResetListener` и `DiagnosticProvider`. Отключение отдельного патча при патчинге автоматически убирает его элементы и диагностику без поломки остальных.
 
 ## Сборка, верификация и релизы (CI-only)
 
