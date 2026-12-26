@@ -1,47 +1,37 @@
-# Архитектура и границы проекта
+# Архитектура системы патчей VibeGram
 
-**Состояние:** Срез 0 реализован и слит в `main`. CI сборки MPP зелёный; владелец отдельно подтвердил, что Morphe Manager показывает единственный тестовый `VibeGram Build Check`. Это подтверждает упаковку и обнаружение no-op патча, но не патчинг Telegram APK.
+**Состояние:** полноценная модульная система патчей для Telegram Android `org.telegram.messenger` `13.4.6 (74211)` реализована и подтверждена на устройстве; актуальная таблица статусов — в [CONTEXT.md](./CONTEXT.md).
 
-## Структура
+## Структура репозитория
 
-- `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml` — Gradle-конфигурация и каталог зависимостей.
-- `patches/` — определения патчей и metadata-only `VibeGram Build Check`.
-- `extensions/` — пустой каркас расширения.
-- `.github/workflows/build-mpp.yml` — CI-сборка MPP, проверка единственного артефакта, SHA-256 и загрузка artifact.
-- `docs/` — контекст, архитектура, roadmap и исследовательские материалы.
-- `docs/reports/` — короткие отчёты о проверках и изменениях.
+- `patches/` — Kotlin-определения патчей Morphe (`app.vibegram.patches.*`), упаковываемые в `patches-<version>.mpp`:
+  - `settings/VibeGramSettingsPatch.kt` — базовая интеграция в `SettingsActivity` (`Lh7a`) и упаковка `extensions/extension.mpe`;
+  - `theme/AmoledThemePatch.kt` — перехват цветовых ключей `Theme` (`Lhjb`) и карточек настроек (`Lz39`);
+  - `privacy/GhostModePatch.kt` — фильтр исходящих запросов в `ConnectionsManager.sendRequestInternal` и локальный статус профиля (`Ln76.d0`, `ProfileActivity.o4`);
+  - `chats/HideSponsoredMessagesPatch.kt` — отключение спонсируемых сообщений (`Lx87.J2`, `Lx87.N1`, `VideoAds.load`, `Lni7.F1`);
+  - `chats/UnlockContentRestrictionsPatch.kt` — снятие `noforwards` (`Lx87.E2`, `Lx87.m2`, `Lx87.Q2`) и `FLAG_SECURE` (`Lly3.a`, `Lfyc.c`, `Luyb.J0`);
+  - `chats/HideStoriesPatch.kt` — скрытие панели и колец историй (`Lp1b.H/I/J/K`);
+  - `auth/CustomApiCredentialsPatch.kt` — опциональная подмена `api_id` / `api_hash` при патчинге (`default = false`);
+  - `buildcheck/BuildCheckPatch.kt` — диагностический no-op патч (`default = false`).
+- `extensions/extension/` — Java-расширение (`extensions/extension.mpe`):
+  - `app.vibegram.extension.settings.*` — декларативный многоуровневый реестр (`VibeGramSettingsRegistry`), модели категорий/секций/элементов (`TOGGLE`, `ACTION`, `INFO`), хранилище `SharedPreferences` с защитой изолированных процессов (`VibeGramSettingsStore`) и живой сброс настроек (`ResetListener`);
+  - корневой экран `VibeGramSettingsScreen` и экраны групп (`VibeGramPrivacyGroupScreen`, `VibeGramChatsGroupScreen`, `VibeGramAppearanceGroupScreen`, `VibeGramAboutGroupScreen`), наследующие `UniversalFragment` (`Ls4c` → `org.telegram.ui.ActionBar.e`);
+  - рантайм-контроллеры патчей (`VibeGramAmoledTheme`, `VibeGramGhostMode`, `VibeGramSponsoredMessages`, `VibeGramContentRestrictions`, `VibeGramHideStories`).
+- `stubs/telegram-api/` — `compileOnly`-заглушки классов Telegram `13.4.6 (74211)` (гарантированно исключаются из DEX расширения).
+- `extensions/proguard-rules.pro` — `-dontobfuscate` и явные `-keep` правила для всех точек входа расширения (исключают коллизии коротких имён с DEX Telegram).
+- `scripts/verify_mpp.py` — автоматическая проверка собранного `.mpp` (валидность ZIP и `META-INF/MANIFEST.MF`, совпадение версии, 0 утечек заглушек `Lorg/telegram/*` и обфусцированных классов, 0 коротких имён классов в `extension.mpe`, генерация `patches-list.json`).
 
-## Сборка и применение
+## Навигация и контракты настроек
 
-Workflow `Build MPP` использует GitHub-hosted runner, Temurin 21 и Gradle 9.9.4. Он запускает `:patches:buildAndroid`, проверяет, что создан ровно один `patches-*.mpp`, считает SHA-256 и загружает MPP вместе с `SHA256SUMS` как Actions artifact на 14 дней.
+1. **Уровень 1 (`VibeGramSettingsScreen`):** отображает категории в фиксированном порядке (`Приватность` → `Чаты` → `Оформление` → `О патче`) через нативные строки `Ld7a.i(...)` с иконками Telegram и динамическими подзаголовками.
+2. **Уровень 2 (`VibeGramSettingsGroupScreen`):** открывается через `presentFragment(...)` на стандартном стеке фрагментов Telegram (работают ActionBar, «Назад», свайп-назад и активная тема).
+3. **Модульность:** каждый функциональный патч зависит от `vibeGramSettingsPatch`, инициализируется в `ApplicationLoader.onCreate()` (`Lorg/telegram/messenger/a;`), регистрирует свой модуль, секции и `ResetListener` в `VibeGramSettingsRegistry`. Отключение патча при сборке APK автоматически убирает его элементы из меню без поломки остальных модулей.
 
-MPP — пакет определений патчей. Его сборка и импорт в Manager — отдельные этапы; применение патчей к APK и проверка установленного приложения — отдельные этапы. Успех предыдущего этапа не доказывает следующий.
+## Сборка, верификация и релизы (CI-only)
 
-## CI-триггеры
+- **`.github/workflows/build-mpp.yml`:** на каждый PR и push в `main` (кроме `docs/**` и релизных JSON/CHANGELOG) собирает `:patches:buildAndroid`, запускает `scripts/verify_mpp.py`, считает `SHA256SUMS` и загружает артефакт.
+- **`.github/workflows/release.yml`:** по `workflow_dispatch` валидирует SemVer (`X.Y.Z` для `stable`, `X.Y.Z-dev.N` для `dev`), собирает `.mpp` с `-Pversion=<version>` (версия автоматически попадает и в `META-INF/MANIFEST.MF`, и в `BuildConfig.VIBEGRAM_VERSION`), проверяет бандл через `verify_mpp.py`, публикует GitHub Release и обновляет `patches-bundle.json`, `patches-list.json` и `CHANGELOG.md` на целевой ветке (`main` или `dev`).
 
-- `push`: `main` и сохранённая feature-ветка Среза 0.
-- `pull_request`: PR, направленные в `main`.
-- `workflow_dispatch`: ручной запуск.
-- `docs/**` указаны в `paths-ignore` для `push` и `pull_request`. Только документационные изменения пропускают сборку; если в том же push/PR меняются файлы вне `docs/**`, workflow запускается.
+## Upstream-контракт Morphe и лицензирование
 
-## Upstream-контракт Morphe
-
-Проект использует публичный Morphe Patches Gradle Plugin и его документированную модель подпроектов `patches/` и `extensions/`. Источники контракта:
-
-- https://github.com/MorpheApp/morphe-patches-gradle-plugin
-- https://github.com/MorpheApp/morphe-patches-template
-- https://github.com/MorpheApp/morphe-patcher
-- https://github.com/MorpheApp/morphe-manager
-
-Исходный код этих проектов не копировался. Подробности форматов и результаты проверок фиксируются в `docs/research/` и `docs/reports/`.
-
-## Текущие ограничения
-
-- `VibeGram Build Check` — metadata-only no-op patch; он не содержит пользовательской логики и не изменяет целевое приложение.
-- Импорт этого патча в Morphe Manager подтверждён владельцем; это не подтверждает совместимость будущих патчей.
-- Патчинг Telegram APK, сборка модифицированного APK, установка и работа изменённого клиента не подтверждены.
-- Совместимость будущих патчей с конкретными версиями Telegram, Patcher и Manager проверяется отдельно для каждой задачи.
-
-## Лицензирование
-
-Код и материалы репозитория лицензированы по GNU GPL v3.0, если рядом с конкретным компонентом не указано иное. Лицензия репозитория не распространяется автоматически на Telegram, Morphe и сторонние зависимости.
+Проект использует публичный Morphe Patches Gradle Plugin (`software.morphe.patches` `2.3.1`, `morphe-patcher` `2.9.0`) без копирования кода сторонних проектов. Код репозитория распространяется по `GPL-3.0-only`; лицензия не распространяется автоматически на Telegram, Morphe и сторонние зависимости.
