@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1-dev.3 (2026-12-26)
+
+- Fix Ghost Mode disable leaving account offline: immediately reset MessagesController status state and push online status when Ghost Mode or Hide Online is turned off.
+
 ## 1.3.1-dev.2 (2026-12-26)
 
 - Keep Ghost Mode master section first in Privacy settings.
