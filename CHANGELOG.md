@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0-dev.2 (2026-12-26)
+
+### Added
+- Add AMOLED Theme patch with true-black surfaces across Telegram and VibeGram Settings.
+- Add live AMOLED theme toggle under VibeGram Settings.
+
+### Fixed
+- Shorten target version text in VibeGram Settings so the build number fits without truncation.
+
 ## 0.1.0-dev.1 (2026-12-26)
 
 ### Added

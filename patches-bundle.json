@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-26T08:15:00",
-  "description": "## 0.1.0-dev.1 (2026-12-26)\n\n### Added\n- Add VibeGram Settings section to Telegram 13.4.6 settings.\n- Match Telegram's native settings layout and active theme.\n- Add an extensible settings registry for future patches.",
-  "download_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/download/v0.1.0-dev.1/patches-0.1.0-dev.1.mpp",
+  "created_at": "2026-12-26T08:50:00",
+  "description": "## 0.1.0-dev.2 (2026-12-26)\n\n### Added\n- Add AMOLED Theme patch with true-black surfaces across Telegram and VibeGram Settings.\n- Add live AMOLED theme toggle under VibeGram Settings.\n\n### Fixed\n- Shorten target version text in VibeGram Settings so the build number fits without truncation.",
+  "download_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/download/v0.1.0-dev.2/patches-0.1.0-dev.2.mpp",
   "signature_download_url": "",
-  "page_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/tag/v0.1.0-dev.1",
-  "version": "0.1.0-dev.1"
+  "page_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/tag/v0.1.0-dev.2",
+  "version": "0.1.0-dev.2"
 }
