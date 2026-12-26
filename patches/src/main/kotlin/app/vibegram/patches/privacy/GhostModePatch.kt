@@ -6,12 +6,14 @@ import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.string
 import app.vibegram.patches.settings.vibeGramSettingsPatch
 
 /**
- * Adds a Privacy / Ghost Mode category to VibeGram Settings and selectively blocks
+ * Adds a Privacy / Ghost Mode category to VibeGram Settings, selectively blocks
  * outgoing read-receipt, typing, story-view, and online-status MTProto requests
- * inside ConnectionsManager.sendRequestInternal.
+ * inside ConnectionsManager.sendRequestInternal, pushes an immediate offline
+ * status on enable, and optionally overrides the local self-profile status label.
  *
  * Verified against Telegram Android org.telegram.messenger 13.4.6 (build 74211).
  */
@@ -19,7 +21,7 @@ import app.vibegram.patches.settings.vibeGramSettingsPatch
 val ghostModePatch = patch(
     name = "Ghost Mode",
     description = "Hide read receipts, typing status, story views, and online status with toggles in VibeGram Settings.",
-    default = false
+    default = true
 ) {
     compatibleWith(
         Compatibility(
@@ -52,6 +54,20 @@ val ghostModePatch = patch(
                 if-eqz v0, :vg_ghost_allow
                 return-void
                 :vg_ghost_allow
+            """
+        )
+
+        val formatStatusMatch = formatUserStatusFingerprint.matchAll(1..1).single()
+        // Ln76.d0(int, TLRPC$User, boolean[], boolean[]) has regs=17, ins=4 (p1=v14, p2=v15).
+        // Use invoke-static/range to remain safe regardless of register shifts.
+        formatStatusMatch.method.addInstructions(
+            0,
+            """
+                invoke-static/range {p1 .. p2}, LVibeGramGhostMode;->getLocalSelfStatus(Lorg/telegram/tgnet/TLRPC$User;[Z)Ljava/lang/String;
+                move-result-object v0
+                if-eqz v0, :vg_ghost_default_status
+                return-object v0
+                :vg_ghost_default_status
             """
         )
     }
@@ -88,5 +104,21 @@ private val sendRequestInternalFingerprint = Fingerprint(
             method.name == "sendRequestInternal" &&
             method.parameterTypes.firstOrNull()?.toString() == "Lorg/telegram/tgnet/TLObject;" &&
             method.returnType == "V"
+    }
+)
+
+private val formatUserStatusFingerprint = Fingerprint(
+    filters = listOf(
+        string("Online")
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Ln76;" &&
+            method.name == "d0" &&
+            method.parameterTypes.size == 4 &&
+            method.parameterTypes[0].toString() == "I" &&
+            method.parameterTypes[1].toString() == "Lorg/telegram/tgnet/TLRPC\$User;" &&
+            method.parameterTypes[2].toString() == "[Z" &&
+            method.parameterTypes[3].toString() == "[Z" &&
+            method.returnType == "Ljava/lang/String;"
     }
 )
