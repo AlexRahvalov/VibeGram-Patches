@@ -6,6 +6,7 @@ import app.vibegram.extension.settings.VibeGramSettingsCategory;
 import app.vibegram.extension.settings.VibeGramSettingsRegistry;
 import app.vibegram.extension.settings.VibeGramSettingsStore;
 import app.vibegram.extension.settings.VibeGramStrings;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -90,6 +91,9 @@ public final class VibeGramGhostMode implements
     private static volatile int deferredDelaySec = DEFAULT_DELAY_SEC;
     private static volatile int lastOfflineSec = 0;
     private static volatile long lastDeferredSendElapsedMs = 0L;
+    private static volatile Field mcStatusSettingField;
+    private static volatile Field mcStatusSentField;
+    private static volatile Field mcLastStatusTimeField;
 
     private VibeGramGhostMode() {
     }
@@ -179,8 +183,8 @@ public final class VibeGramGhostMode implements
                 "vibegram_privacy_master",
                 VibeGramStrings.text("Режим призрака", "Ghost Mode"),
                 VibeGramStrings.text(
-                        "Главный переключатель. При включении сразу отправляет на сервер статус «не в сети» и блокирует выбранные ниже события.",
-                        "Master switch. Immediately pushes an offline status on enable and blocks the events selected below."
+                        "Главный переключатель. При включении сразу отправляет на сервер статус «не в сети» и блокирует выбранные события; при отключении возвращает обычный статус «в сети».",
+                        "Master switch. Pushes offline status immediately on enable and restores normal online presence immediately on disable."
                 ),
                 VibeGramSettingItem.toggle(
                         KEY_MASTER,
@@ -194,7 +198,9 @@ public final class VibeGramGhostMode implements
                                     recordOfflineNow(ctx);
                                     pushOfflineNow();
                                 } else if (!newValue) {
+                                    lastDeferredSendElapsedMs = 0L;
                                     clearOfflineTimestamp(ctx);
+                                    pushOnlineNow();
                                 }
                                 notifyStateListeners();
                             }
@@ -271,6 +277,9 @@ public final class VibeGramGhostMode implements
                                     pushOfflineNow();
                                 } else if (!newValue) {
                                     clearOfflineTimestamp(ctx);
+                                    if (masterEnabled) {
+                                        pushOnlineNow();
+                                    }
                                 }
                             }
                         }
@@ -624,6 +633,9 @@ public final class VibeGramGhostMode implements
     private static void pushOfflineNow() {
         for (int account = 0; account < MAX_ACCOUNTS; account++) {
             try {
+                if (!isAccountLoggedIn(account)) {
+                    continue;
+                }
                 ConnectionsManager cm = ConnectionsManager.getInstance(account);
                 if (cm == null) {
                     continue;
@@ -634,6 +646,73 @@ public final class VibeGramGhostMode implements
             } catch (Throwable t) {
                 VibeGramLog.warn("ghost.pushOffline", t);
             }
+        }
+    }
+
+    /**
+     * Restores normal Telegram online presence immediately when Ghost Mode (or Hide Online)
+     * is disabled: resets MessagesController's cached status state (G2/H2/E2) so periodic
+     * heartbeats resume, and pushes an immediate TL_account.updateStatus(offline=false).
+     */
+    private static void pushOnlineNow() {
+        for (int account = 0; account < MAX_ACCOUNTS; account++) {
+            try {
+                if (!isAccountLoggedIn(account)) {
+                    continue;
+                }
+                resetMessagesControllerStatusState(account);
+                ConnectionsManager cm = ConnectionsManager.getInstance(account);
+                if (cm == null) {
+                    continue;
+                }
+                TL_account.updateStatus req = new TL_account.updateStatus();
+                req.offline = false;
+                cm.sendRequest(req, null);
+            } catch (Throwable t) {
+                VibeGramLog.warn("ghost.pushOnline", t);
+            }
+        }
+    }
+
+    private static boolean isAccountLoggedIn(int account) {
+        try {
+            a6c userConfig = a6c.h(account);
+            return userConfig != null && userConfig.e() > 0L;
+        } catch (Throwable t) {
+            VibeGramLog.warn("ghost.isAccountLoggedIn", t);
+            return account == 0;
+        }
+    }
+
+    private static void resetMessagesControllerStatusState(int account) {
+        try {
+            x87 controller = x87.s1(account);
+            if (controller == null) {
+                return;
+            }
+            Field fSetting = mcStatusSettingField;
+            if (fSetting == null) {
+                fSetting = x87.class.getDeclaredField("G2");
+                fSetting.setAccessible(true);
+                mcStatusSettingField = fSetting;
+            }
+            Field fSent = mcStatusSentField;
+            if (fSent == null) {
+                fSent = x87.class.getDeclaredField("H2");
+                fSent.setAccessible(true);
+                mcStatusSentField = fSent;
+            }
+            Field fTime = mcLastStatusTimeField;
+            if (fTime == null) {
+                fTime = x87.class.getDeclaredField("E2");
+                fTime.setAccessible(true);
+                mcLastStatusTimeField = fTime;
+            }
+            fSetting.setByte(controller, (byte) 0);
+            fSent.setBoolean(controller, false);
+            fTime.setLong(controller, 0L);
+        } catch (Throwable t) {
+            VibeGramLog.warn("ghost.resetStatusState", t);
         }
     }
 
@@ -662,6 +741,7 @@ public final class VibeGramGhostMode implements
 
     @Override
     public void onReset(Context context) {
+        boolean wasActive = masterEnabled && hideOnline;
         masterEnabled = DEFAULT_MASTER;
         hideRead = DEFAULT_SUB_OPTION;
         hideTyping = DEFAULT_SUB_OPTION;
@@ -672,6 +752,9 @@ public final class VibeGramGhostMode implements
         deferredDelaySec = DEFAULT_DELAY_SEC;
         lastOfflineSec = 0;
         lastDeferredSendElapsedMs = 0L;
+        if (wasActive) {
+            pushOnlineNow();
+        }
         notifyStateListeners();
     }
 
