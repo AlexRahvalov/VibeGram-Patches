@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 (2026-12-26)
+
+### Fixed
+- Darken chat wallpaper canvas to true black (#000000) in AMOLED mode with a softly visible lighter doodle pattern.
+- Darken chat service date pills in AMOLED mode and reload wallpaper automatically on live toggle.
+
 ## 1.0.0 (2026-12-26)
 
 ### Added
