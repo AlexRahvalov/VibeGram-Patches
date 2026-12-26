@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-dev.4 (2026-12-26)
+
+### Added
+- Reorganize VibeGram Settings into a multi-level hierarchy with dedicated group screens for Appearance and About.
+
+### Fixed
+- Prevent SharedPreferences crashes in isolated Android background processes during app startup.
+
 ## 0.1.0-dev.3 (2026-12-26)
 
 ### Fixed
