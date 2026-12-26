@@ -40,7 +40,8 @@ public final class VibeGramDiagnostics {
                         return pi.versionName + " (" + code + ")";
                     }
                 }
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                VibeGramLog.warn("diag.pkgVersion", t);
             }
         }
         return FALLBACK_TELEGRAM_VERSION;
@@ -128,10 +129,10 @@ public final class VibeGramDiagnostics {
         sb.append("hide_sponsored_messages: ").append(onOff(hideSponsored)).append('\n');
 
         boolean copyForward = VibeGramSettingsStore.getBoolean(
-                context, "unlock_copy_forward", true
+                context, "unlock_copy_forward", false
         );
         boolean screenshots = VibeGramSettingsStore.getBoolean(
-                context, "unlock_screenshots", true
+                context, "unlock_screenshots", false
         );
         sb.append("unlock_content: copy_forward=").append(onOff(copyForward))
                 .append(", screenshots=").append(onOff(screenshots)).append('\n');
@@ -176,7 +177,8 @@ public final class VibeGramDiagnostics {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(intent);
             return true;
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            VibeGramLog.warn("diag.openUrl", t);
             return false;
         }
     }
@@ -196,7 +198,8 @@ public final class VibeGramDiagnostics {
                     buildFullClipboardReport(context)
             ));
             return true;
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            VibeGramLog.warn("diag.copy", t);
             return false;
         }
     }

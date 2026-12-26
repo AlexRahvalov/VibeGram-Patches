@@ -10,25 +10,26 @@ import app.morphe.patcher.string
 import app.vibegram.patches.settings.vibeGramSettingsPatch
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
-
-private const val R_STRING_ONLINE = 0x7f0fe2adL
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 /**
  * Adds a Privacy / Ghost Mode category to VibeGram Settings, selectively blocks
  * outgoing read-receipt, typing, story-view, and online-status MTProto requests
  * inside ConnectionsManager.sendRequestInternal, pushes an immediate offline
- * status on enable, and optionally overrides the local self-profile status label.
+ * status on enable, optionally defers outgoing messages via Telegram's native
+ * scheduleDate, and displays real last-seen activity time in self Profile.
  *
  * Verified against Telegram Android org.telegram.messenger 13.4.6 (build 74211).
  */
 @Suppress("unused")
 val ghostModePatch = patch(
     name = "Ghost Mode",
-    description = "Hide read receipts, typing status, story views, and online status with toggles in VibeGram Settings.",
+    description = "Hide read receipts, typing status, story views, and online status with optional deferred sending in VibeGram Settings.",
     default = true
 ) {
     compatibleWith(
@@ -66,6 +67,12 @@ val ghostModePatch = patch(
         )
 
         val formatStatusMatch = formatUserStatusFingerprint.matchAll(1..1).single()
+        // Resolve R.string.Online dynamically from LocaleController.formatUserStatus (Ln76.d0)
+        // before modifying it, avoiding any hardcoded resource ID literal.
+        val onlineResId = resolveOnlineStringResourceId(
+            formatStatusMatch.method.implementation!!.instructions
+        )
+
         // Ln76.d0(int, TLRPC$User, boolean[], boolean[]) has regs=17, ins=4 (p0=v13, p1=v14, p2=v15).
         // Use invoke-static/range to remain safe regardless of register shifts.
         formatStatusMatch.method.addInstructions(
@@ -110,7 +117,7 @@ val ghostModePatch = patch(
         for (i in instructions.indices) {
             val insn = instructions[i]
             if (insn is WideLiteralInstruction && insn is OneRegisterInstruction) {
-                if (insn.wideLiteral == R_STRING_ONLINE) {
+                if (insn.wideLiteral == onlineResId) {
                     onlineRegs.add(insn.registerA)
                 } else {
                     onlineRegs.remove(insn.registerA)
@@ -147,39 +154,52 @@ val ghostModePatch = patch(
                 """
             )
         }
-        // Always hook at index 0 where p0 is guaranteed by ART verifier to be `this`
-        // (R8 may reuse p0 before return instructions in optimized methods).
-        profileMatch.method.addInstructions(
-            0,
-            """
-                invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->scheduleProfileGhostBadge(Lorg/telegram/ui/ActionBar/e;)V
-            """
-        )
+    }
+}
 
-        val entryHooks = listOf(
-            profileOnResumeFingerprint to
-                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyProfileGhostBadge(Lorg/telegram/ui/ActionBar/e;)V",
-            dialogsCreateViewFingerprint to
-                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->scheduleDialogsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V",
-            dialogsOnResumeFingerprint to
-                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyDialogsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V",
-            dialogsHeaderUpdateTitleFingerprint to
-                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->scheduleDialogsHeaderGhostBadge(Ljava/lang/Object;)V",
-            contactsCreateViewFingerprint to
-                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->scheduleContactsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V",
-            contactsOnResumeFingerprint to
-                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyContactsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V",
-            settingsUpdateUserFingerprint to
-                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->scheduleSettingsGhostBadge(Lh7a;)V",
-            settingsOnResumeFingerprint to
-                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applySettingsGhostBadge(Lh7a;)V"
-        )
+private fun resolveOnlineStringResourceId(instructions: Iterable<Instruction>): Long {
+    val intRegs = mutableMapOf<Int, Long>()
+    val stringRegs = mutableMapOf<Int, String>()
 
-        for ((fingerprint, smali) in entryHooks) {
-            val match = fingerprint.matchAll(1..1).single()
-            match.method.addInstructions(0, smali)
+    for (insn in instructions) {
+        when {
+            insn is WideLiteralInstruction && insn is OneRegisterInstruction -> {
+                intRegs[insn.registerA] = insn.wideLiteral
+                stringRegs.remove(insn.registerA)
+            }
+            (insn.opcode == Opcode.CONST_STRING || insn.opcode == Opcode.CONST_STRING_JUMBO) &&
+                insn is ReferenceInstruction && insn is OneRegisterInstruction -> {
+                val str = (insn.reference as? StringReference)?.string
+                if (str != null) {
+                    stringRegs[insn.registerA] = str
+                    intRegs.remove(insn.registerA)
+                }
+            }
+            insn.opcode == Opcode.INVOKE_STATIC && insn is ReferenceInstruction && insn is FiveRegisterInstruction -> {
+                val ref = insn.reference as? MethodReference
+                if (ref != null &&
+                    ref.definingClass == "Ln76;" &&
+                    ref.name == "M0" &&
+                    ref.parameterTypes.size == 2 &&
+                    ref.parameterTypes[0].toString() == "I" &&
+                    ref.parameterTypes[1].toString() == "Ljava/lang/String;" &&
+                    ref.returnType == "Ljava/lang/String;" &&
+                    stringRegs[insn.registerD] == "Online"
+                ) {
+                    val resId = intRegs[insn.registerC]
+                    if (resId != null) {
+                        return resId
+                    }
+                }
+            }
+            insn.opcode.setsRegister() && insn is OneRegisterInstruction -> {
+                intRegs.remove(insn.registerA)
+                stringRegs.remove(insn.registerA)
+            }
         }
     }
+
+    error("Could not dynamically resolve R.string.Online resource ID from Ln76.d0")
 }
 
 private val ghostAppOnCreateFingerprint = Fingerprint(
@@ -274,86 +294,6 @@ private val openScheduledMessagesFingerprint = Fingerprint(
             method.parameterTypes.size == 2 &&
             method.parameterTypes[0].toString() == "I" &&
             method.parameterTypes[1].toString() == "Z" &&
-            method.returnType == "V"
-    }
-)
-
-private val profileOnResumeFingerprint = Fingerprint(
-    custom = { method, classDef ->
-        classDef.type == "Lorg/telegram/ui/ProfileActivity;" &&
-            method.name == "onResume" &&
-            method.parameterTypes.isEmpty() &&
-            method.returnType == "V"
-    }
-)
-
-private val dialogsCreateViewFingerprint = Fingerprint(
-    custom = { method, classDef ->
-        classDef.type == "Lgf3;" &&
-            method.name == "createView" &&
-            method.parameterTypes.size == 1 &&
-            method.parameterTypes[0].toString() == "Landroid/content/Context;" &&
-            method.returnType == "Landroid/view/View;"
-    }
-)
-
-private val dialogsOnResumeFingerprint = Fingerprint(
-    custom = { method, classDef ->
-        classDef.type == "Lgf3;" &&
-            method.name == "onResume" &&
-            method.parameterTypes.isEmpty() &&
-            method.returnType == "V"
-    }
-)
-
-private val dialogsHeaderUpdateTitleFingerprint = Fingerprint(
-    filters = listOf(
-        string("Stories")
-    ),
-    custom = { method, classDef ->
-        classDef.type == "Lcc3;" &&
-            method.name == "p" &&
-            method.parameterTypes.size == 2 &&
-            method.parameterTypes[0].toString() == "Z" &&
-            method.parameterTypes[1].toString() == "Z" &&
-            method.returnType == "V"
-    }
-)
-
-private val contactsCreateViewFingerprint = Fingerprint(
-    custom = { method, classDef ->
-        classDef.type == "Lorg/telegram/ui/ContactsActivity;" &&
-            method.name == "createView" &&
-            method.parameterTypes.size == 1 &&
-            method.parameterTypes[0].toString() == "Landroid/content/Context;" &&
-            method.returnType == "Landroid/view/View;"
-    }
-)
-
-private val contactsOnResumeFingerprint = Fingerprint(
-    custom = { method, classDef ->
-        classDef.type == "Lorg/telegram/ui/ContactsActivity;" &&
-            method.name == "onResume" &&
-            method.parameterTypes.isEmpty() &&
-            method.returnType == "V"
-    }
-)
-
-private val settingsUpdateUserFingerprint = Fingerprint(
-    custom = { method, classDef ->
-        classDef.type == "Lh7a;" &&
-            method.name == "m0" &&
-            method.parameterTypes.size == 1 &&
-            method.parameterTypes[0].toString() == "Lorg/telegram/tgnet/TLRPC\$User;" &&
-            method.returnType == "V"
-    }
-)
-
-private val settingsOnResumeFingerprint = Fingerprint(
-    custom = { method, classDef ->
-        classDef.type == "Lh7a;" &&
-            method.name == "onResume" &&
-            method.parameterTypes.isEmpty() &&
             method.returnType == "V"
     }
 )

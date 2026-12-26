@@ -13,20 +13,24 @@ import com.android.tools.smali.dexlib2.Opcode
 /**
  * Unlocks copying, forwarding/saving, and screenshots in chats and channels
  * with content protection (noforwards / FLAG_SECURE), with live toggles under
- * "Настройки VibeGram -> Чаты -> Ограничения контента".
+ * "Настройки VibeGram -> Чаты -> Ограничения контента" (both off by default).
+ *
+ * Scoped FLAG_SECURE predicates deliberately leave Telegram's Passcode Lock Screen
+ * (LaunchActivity.c1 / Lcx5) and Secret Chats (currentEncryptedChat != null) protected.
  *
  * Verified against Telegram Android org.telegram.messenger 13.4.6 (build 74211):
  * - Lx87;->E2(J)Z (MessagesController.isChatNoForwards(long))
  * - Lx87;->m2(Lorg/telegram/tgnet/TLRPC$Chat;)Z (MessagesController.isChatNoForwards(Chat))
  * - Lx87;->Q2(Lorg/telegram/tgnet/TLRPC$UserFull;)Z (MessagesController.isPeerNoForwards(UserFull))
- * - Lly3;->a()V (FlagSecureReason.attach)
- * - Lfyc;->c(Z)V (Window FLAG_SECURE controller)
+ * - Lci1;->run()Z (ChatActivity FlagSecureReason predicate, preserves Secret Chats)
+ * - Lzl8;->run()Z (ProfileActivity FlagSecureReason predicate, preserves Secret Chats)
+ * - Lab1;->run()Z (ChatMessageCell media FlagSecureReason predicate)
  * - Luyb;->J0(Z)V (Media/caption viewer FLAG_SECURE & selectable text controller)
  */
 @Suppress("unused")
 val unlockContentRestrictionsPatch = patch(
     name = "Unlock Content Restrictions",
-    description = "Allow copying, saving, and screenshots in protected chats and channels with live toggles in VibeGram Settings.",
+    description = "Optionally allow copying, saving, and screenshots in protected chats and channels (off by default; keeps Passcode lock and Secret Chats protected).",
     default = true
 ) {
     compatibleWith(
@@ -88,27 +92,54 @@ val unlockContentRestrictionsPatch = patch(
             """
         )
 
-        val flagSecureAttachMatch = flagSecureAttachFingerprint.matchAll(1..1).single()
-        flagSecureAttachMatch.method.addInstructions(
+        // ChatActivity FlagSecureReason predicate: preserve Secret Chats (Lvr1.h != null),
+        // unlock protected chats/channels only when the screenshots toggle is enabled.
+        val chatFlagSecureMatch = chatFlagSecurePredicateFingerprint.matchAll(1..1).single()
+        chatFlagSecureMatch.method.addInstructions(
             0,
             """
+                iget-object v0, p0, Lci1;->b:Lvr1;
+                if-eqz v0, :vg_ci1_default
+                iget-object v0, v0, Lvr1;->h:Lorg/telegram/tgnet/TLRPC${'$'}EncryptedChat;
+                if-nez v0, :vg_ci1_default
                 invoke-static {}, LVibeGramContentRestrictions;->isScreenshotsUnlocked()Z
                 move-result v0
-                if-eqz v0, :vg_flag_secure_default
-                return-void
-                :vg_flag_secure_default
+                if-eqz v0, :vg_ci1_default
+                const/4 v0, 0x0
+                return v0
+                :vg_ci1_default
             """
         )
 
-        val windowSecureMatch = windowFlagSecureFingerprint.matchAll(1..1).single()
-        windowSecureMatch.method.addInstructions(
+        // ProfileActivity FlagSecureReason predicate: preserve Secret Chat profiles (E2 != null).
+        val profileFlagSecureMatch = profileFlagSecurePredicateFingerprint.matchAll(1..1).single()
+        profileFlagSecureMatch.method.addInstructions(
+            0,
+            """
+                iget-object v0, p0, Lzl8;->b:Lorg/telegram/ui/ProfileActivity;
+                if-eqz v0, :vg_zl8_default
+                iget-object v0, v0, Lorg/telegram/ui/ProfileActivity;->E2:Lorg/telegram/tgnet/TLRPC${'$'}EncryptedChat;
+                if-nez v0, :vg_zl8_default
+                invoke-static {}, LVibeGramContentRestrictions;->isScreenshotsUnlocked()Z
+                move-result v0
+                if-eqz v0, :vg_zl8_default
+                const/4 v0, 0x0
+                return v0
+                :vg_zl8_default
+            """
+        )
+
+        // ChatMessageCell media FlagSecureReason predicate (Secret Chats stay protected via Lci1).
+        val mediaFlagSecureMatch = mediaFlagSecurePredicateFingerprint.matchAll(1..1).single()
+        mediaFlagSecureMatch.method.addInstructions(
             0,
             """
                 invoke-static {}, LVibeGramContentRestrictions;->isScreenshotsUnlocked()Z
                 move-result v0
-                if-eqz v0, :vg_fyc_secure_default
-                const/4 p1, 0x0
-                :vg_fyc_secure_default
+                if-eqz v0, :vg_ab1_default
+                const/4 v0, 0x0
+                return v0
+                :vg_ab1_default
             """
         )
 
@@ -197,38 +228,66 @@ private val isPeerNoForwardsUserFullFingerprint = Fingerprint(
     }
 )
 
-private val flagSecureAttachFingerprint = Fingerprint(
+private val chatFlagSecurePredicateFingerprint = Fingerprint(
     filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IGET_OBJECT,
+            definingClass = "Lvr1;",
+            name = "h",
+            type = "Lorg/telegram/tgnet/TLRPC\$EncryptedChat;"
+        ),
         methodCall(
-            definingClass = "Lly3;",
-            name = "i",
+            definingClass = "Lvr1;",
+            name = "Z7",
             parameters = emptyList(),
-            returnType = "V"
+            returnType = "Z"
         )
     ),
     custom = { method, classDef ->
-        classDef.type == "Lly3;" &&
-            method.name == "a" &&
+        classDef.type == "Lci1;" &&
+            method.name == "run" &&
             method.parameterTypes.isEmpty() &&
-            method.returnType == "V"
+            method.returnType == "Z"
     }
 )
 
-private val windowFlagSecureFingerprint = Fingerprint(
+private val profileFlagSecurePredicateFingerprint = Fingerprint(
     filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IGET_OBJECT,
+            definingClass = "Lorg/telegram/ui/ProfileActivity;",
+            name = "E2",
+            type = "Lorg/telegram/tgnet/TLRPC\$EncryptedChat;"
+        ),
         methodCall(
-            definingClass = "Landroid/view/Window;",
-            name = "addFlags",
-            parameters = listOf("I"),
-            returnType = "V"
+            definingClass = "Lorg/telegram/ui/ProfileActivity;",
+            name = "A2",
+            parameters = emptyList(),
+            returnType = "Z"
         )
     ),
     custom = { method, classDef ->
-        classDef.type == "Lfyc;" &&
-            method.name == "c" &&
-            method.parameterTypes.size == 1 &&
-            method.parameterTypes[0].toString() == "Z" &&
-            method.returnType == "V"
+        classDef.type == "Lzl8;" &&
+            method.name == "run" &&
+            method.parameterTypes.isEmpty() &&
+            method.returnType == "Z"
+    }
+)
+
+private val mediaFlagSecurePredicateFingerprint = Fingerprint(
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IGET_BOOLEAN,
+            definingClass = "Lorg/telegram/tgnet/TLRPC\$Message;",
+            name = "noforwards",
+            type = "Z"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lab1;" &&
+            method.name == "run" &&
+            method.parameterTypes.isEmpty() &&
+            method.returnType == "Z"
     }
 )
 

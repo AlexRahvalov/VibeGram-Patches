@@ -21,7 +21,8 @@ public final class VibeGramSettingsStore {
             Context appContext = context.getApplicationContext();
             Context target = appContext != null ? appContext : context;
             return target.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            VibeGramLog.warn("store.prefs", t);
             return null;
         }
     }

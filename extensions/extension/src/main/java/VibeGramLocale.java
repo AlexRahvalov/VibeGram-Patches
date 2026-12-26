@@ -1,3 +1,4 @@
+import app.vibegram.extension.settings.VibeGramLog;
 import app.vibegram.extension.settings.VibeGramStrings;
 
 /**
@@ -23,7 +24,8 @@ public final class VibeGramLocale implements VibeGramStrings.LanguageProvider {
     public String getTelegramLangCode() {
         try {
             return n76.I0();
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            VibeGramLog.warn("locale.getLang", t);
             return null;
         }
     }

@@ -2,6 +2,7 @@ import android.content.Context;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.util.SparseArray;
+import app.vibegram.extension.settings.VibeGramLog;
 import app.vibegram.extension.settings.VibeGramSettingItem;
 import app.vibegram.extension.settings.VibeGramSettingsCategory;
 import app.vibegram.extension.settings.VibeGramSettingsRegistry;
@@ -237,7 +238,8 @@ public final class VibeGramAmoledTheme implements
             } else {
                 motion.p(true, PURE_BLACK, PURE_BLACK, PURE_BLACK, PURE_BLACK);
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            VibeGramLog.warn("amoled.applyMotion", t);
         }
     }
 
@@ -255,7 +257,8 @@ public final class VibeGramAmoledTheme implements
             } else if (drawable instanceof ColorDrawable) {
                 ((ColorDrawable) drawable).setColor(PURE_BLACK);
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            VibeGramLog.warn("amoled.applyWallpaper", t);
         }
         return drawable;
     }
@@ -264,7 +267,8 @@ public final class VibeGramAmoledTheme implements
         try {
             gjb current = hjb.I;
             return current != null && current.o();
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            VibeGramLog.warn("amoled.isCurrentDark", t);
             return false;
         }
     }
@@ -275,7 +279,8 @@ public final class VibeGramAmoledTheme implements
                 return provider.a();
             }
             return current.o();
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            VibeGramLog.warn("amoled.isDark", t);
             return false;
         }
     }
@@ -288,7 +293,8 @@ public final class VibeGramAmoledTheme implements
                 hjb.K1(current, night, current.Z, null);
                 hjb.o1(true);
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            VibeGramLog.warn("amoled.applyLive", t);
         }
     }
 
@@ -326,7 +332,8 @@ public final class VibeGramAmoledTheme implements
                 }
                 overrides = table;
                 return table;
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                VibeGramLog.warn("amoled.loadOverrides", t);
                 return empty;
             }
         }
