@@ -18,4 +18,6 @@
 -keep class VibeGramSponsoredMessages$* { *; }
 -keep class VibeGramContentRestrictions { *; }
 -keep class VibeGramContentRestrictions$* { *; }
+-keep class VibeGramHideStories { *; }
+-keep class VibeGramHideStories$* { *; }
 -keep class app.vibegram.extension.settings.** { *; }
