@@ -8,4 +8,8 @@ public final class n76 {
     public static String I0() {
         return null;
     }
+
+    public static String w(long dateSeconds, boolean[] justNow) {
+        return null;
+    }
 }
