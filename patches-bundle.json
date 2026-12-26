@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-26T20:34:48",
-  "description": "## 1.5.0 (2026-12-26)\n\n### Added\n- Added Anti-Delete patch (off by default) to keep deleted messages in non-secret chats and channels and mark them with a trash icon.\n- Added clear deleted log action with confirmation dialog under VibeGram Settings -> Content.\n\n### Fixed\n- Avoid opening the Anti-Delete database in isolated background processes.",
-  "download_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/download/v1.5.0/patches-1.5.0.mpp",
+  "created_at": "2026-12-26T20:45:42",
+  "description": "## 1.6.0 (2026-12-26)\n\n### Added\n- Added Edit History patch (off by default) to record local versions of edited messages in non-secret chats and channels and mark them with a pencil icon.\n- Added recent edits viewer and clear history action under VibeGram Settings -> Content.",
+  "download_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/download/v1.6.0/patches-1.6.0.mpp",
   "signature_download_url": "",
-  "page_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/tag/v1.5.0",
-  "version": "1.5.0"
+  "page_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/tag/v1.6.0",
+  "version": "1.6.0"
 }
