@@ -63,7 +63,7 @@ val ghostModePatch = patch(
         formatStatusMatch.method.addInstructions(
             0,
             """
-                invoke-static/range {p1 .. p2}, LVibeGramGhostMode;->getLocalSelfStatus(Lorg/telegram/tgnet/TLRPC$User;[Z)Ljava/lang/String;
+                invoke-static/range {p1 .. p2}, LVibeGramGhostMode;->getLocalSelfStatus(Lorg/telegram/tgnet/TLRPC${'$'}User;[Z)Ljava/lang/String;
                 move-result-object v0
                 if-eqz v0, :vg_ghost_default_status
                 return-object v0
