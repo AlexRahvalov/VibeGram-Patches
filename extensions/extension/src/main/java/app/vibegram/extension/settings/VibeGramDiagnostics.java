@@ -109,6 +109,7 @@ public final class VibeGramDiagnostics {
         boolean ghostStories = VibeGramSettingsStore.getBoolean(context, "ghost_hide_story_views", true);
         boolean ghostOnline = VibeGramSettingsStore.getBoolean(context, "ghost_hide_online", true);
         boolean ghostLocal = VibeGramSettingsStore.getBoolean(context, "ghost_hide_local_online", true);
+        boolean ghostBadge = VibeGramSettingsStore.getBoolean(context, "ghost_show_badge", true);
         boolean ghostDeferred = VibeGramSettingsStore.getBoolean(context, "ghost_deferred_send", true);
         int ghostDelay = VibeGramSettingsStore.getInt(context, "ghost_deferred_delay_sec", 15);
         sb.append("ghost_mode: ").append(onOff(ghostMaster))
@@ -117,6 +118,7 @@ public final class VibeGramDiagnostics {
                 .append(", stories=").append(onOff(ghostStories))
                 .append(", online=").append(onOff(ghostOnline))
                 .append(", local_online=").append(onOff(ghostLocal))
+                .append(", badge=").append(onOff(ghostBadge))
                 .append(", deferred=").append(onOff(ghostDeferred))
                 .append('/').append(ghostDelay).append("s)\n");
 

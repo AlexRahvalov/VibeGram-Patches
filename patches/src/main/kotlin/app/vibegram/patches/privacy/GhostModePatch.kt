@@ -138,14 +138,77 @@ val ghostModePatch = patch(
             "Expected at least one self-profile Online string lookup in ProfileActivity.o4(Z)V"
         }
 
-        for ((insertIndex, resultReg) in hookSites.asReversed()) {
-            profileMatch.method.addInstructions(
-                insertIndex,
-                """
+        val profileEdits = mutableListOf<Pair<Int, String>>()
+        for ((insertIndex, resultReg) in hookSites) {
+            profileEdits.add(
+                insertIndex to """
                     invoke-static/range {v$resultReg .. v$resultReg}, LVibeGramGhostMode;->overrideLocalProfileOnline(Ljava/lang/String;)Ljava/lang/String;
                     move-result-object v$resultReg
                 """
             )
+        }
+        for (i in instructions.indices) {
+            if (instructions[i].opcode == Opcode.RETURN_VOID) {
+                profileEdits.add(
+                    i to """
+                        invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyProfileGhostBadge(Lorg/telegram/ui/ActionBar/e;)V
+                    """
+                )
+            }
+        }
+        for ((insertIndex, smali) in profileEdits.sortedByDescending { it.first }) {
+            profileMatch.method.addInstructions(insertIndex, smali)
+        }
+
+        val returnHooks = listOf(
+            Triple(
+                profileOnResumeFingerprint,
+                Opcode.RETURN_VOID,
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyProfileGhostBadge(Lorg/telegram/ui/ActionBar/e;)V"
+            ),
+            Triple(
+                dialogsCreateViewFingerprint,
+                Opcode.RETURN_OBJECT,
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyDialogsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V"
+            ),
+            Triple(
+                dialogsOnResumeFingerprint,
+                Opcode.RETURN_VOID,
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyDialogsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V"
+            ),
+            Triple(
+                contactsCreateViewFingerprint,
+                Opcode.RETURN_OBJECT,
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyContactsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V"
+            ),
+            Triple(
+                contactsOnResumeFingerprint,
+                Opcode.RETURN_VOID,
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyContactsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V"
+            ),
+            Triple(
+                settingsUpdateUserFingerprint,
+                Opcode.RETURN_VOID,
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applySettingsGhostBadge(Lh7a;)V"
+            ),
+            Triple(
+                settingsOnResumeFingerprint,
+                Opcode.RETURN_VOID,
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applySettingsGhostBadge(Lh7a;)V"
+            )
+        )
+
+        for ((fingerprint, returnOpcode, smali) in returnHooks) {
+            val match = fingerprint.matchAll(1..1).single()
+            val method = match.method
+            val insns = method.implementation!!.instructions
+            val returnIndices = insns.indices.filter { insns[it].opcode == returnOpcode }
+            require(returnIndices.isNotEmpty()) {
+                "Expected at least one $returnOpcode in ${method.definingClass}->${method.name}"
+            }
+            for (idx in returnIndices.asReversed()) {
+                method.addInstructions(idx, smali)
+            }
         }
     }
 }
@@ -242,6 +305,72 @@ private val openScheduledMessagesFingerprint = Fingerprint(
             method.parameterTypes.size == 2 &&
             method.parameterTypes[0].toString() == "I" &&
             method.parameterTypes[1].toString() == "Z" &&
+            method.returnType == "V"
+    }
+)
+
+private val profileOnResumeFingerprint = Fingerprint(
+    custom = { method, classDef ->
+        classDef.type == "Lorg/telegram/ui/ProfileActivity;" &&
+            method.name == "onResume" &&
+            method.parameterTypes.isEmpty() &&
+            method.returnType == "V"
+    }
+)
+
+private val dialogsCreateViewFingerprint = Fingerprint(
+    custom = { method, classDef ->
+        classDef.type == "Lgf3;" &&
+            method.name == "createView" &&
+            method.parameterTypes.size == 1 &&
+            method.parameterTypes[0].toString() == "Landroid/content/Context;" &&
+            method.returnType == "Landroid/view/View;"
+    }
+)
+
+private val dialogsOnResumeFingerprint = Fingerprint(
+    custom = { method, classDef ->
+        classDef.type == "Lgf3;" &&
+            method.name == "onResume" &&
+            method.parameterTypes.isEmpty() &&
+            method.returnType == "V"
+    }
+)
+
+private val contactsCreateViewFingerprint = Fingerprint(
+    custom = { method, classDef ->
+        classDef.type == "Lorg/telegram/ui/ContactsActivity;" &&
+            method.name == "createView" &&
+            method.parameterTypes.size == 1 &&
+            method.parameterTypes[0].toString() == "Landroid/content/Context;" &&
+            method.returnType == "Landroid/view/View;"
+    }
+)
+
+private val contactsOnResumeFingerprint = Fingerprint(
+    custom = { method, classDef ->
+        classDef.type == "Lorg/telegram/ui/ContactsActivity;" &&
+            method.name == "onResume" &&
+            method.parameterTypes.isEmpty() &&
+            method.returnType == "V"
+    }
+)
+
+private val settingsUpdateUserFingerprint = Fingerprint(
+    custom = { method, classDef ->
+        classDef.type == "Lh7a;" &&
+            method.name == "m0" &&
+            method.parameterTypes.size == 1 &&
+            method.parameterTypes[0].toString() == "Lorg/telegram/tgnet/TLRPC\$User;" &&
+            method.returnType == "V"
+    }
+)
+
+private val settingsOnResumeFingerprint = Fingerprint(
+    custom = { method, classDef ->
+        classDef.type == "Lh7a;" &&
+            method.name == "onResume" &&
+            method.parameterTypes.isEmpty() &&
             method.returnType == "V"
     }
 )
