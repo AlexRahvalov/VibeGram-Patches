@@ -9,19 +9,22 @@ import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.patch
 import app.vibegram.patches.settings.vibeGramSettingsPatch
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 /**
- * Applies a true-black AMOLED theme across Telegram and VibeGram Settings
- * whenever a dark Telegram theme is active and the AMOLED toggle in
- * VibeGram Settings is enabled.
+ * Applies a true-black AMOLED theme across Telegram, chat wallpapers (true #000000 canvas
+ * with a softly visible lighter doodle pattern), and VibeGram Settings whenever a dark
+ * Telegram theme is active and the AMOLED toggle in VibeGram Settings is enabled.
  *
  * Verified against Telegram Android org.telegram.messenger 13.4.6 (build 74211).
  */
 @Suppress("unused")
 val amoledThemePatch = patch(
     name = "AMOLED Theme",
-    description = "True-black AMOLED theme across Telegram and VibeGram Settings with a live toggle.",
-    default = false
+    description = "True-black AMOLED theme across Telegram, chat wallpapers, and VibeGram Settings with a live toggle.",
+    default = true
 ) {
     compatibleWith(
         Compatibility(
@@ -82,6 +85,59 @@ val amoledThemePatch = patch(
                 :vg_amoled_section
             """
         )
+
+        // Hook MotionBackgroundDrawable.setPatternBitmap (Lid7;->u(ILandroid/graphics/Bitmap;)V)
+        // so patterned chat wallpapers switch to pure #000000 canvas + visible lighter pattern.
+        val motionPatternMatch = motionSetPatternFingerprint.matchAll(1..1).single()
+        val motionInsns = motionPatternMatch.method.implementation!!.instructions
+        val motionReturnIdx = motionInsns.indexOfLast { it.opcode == Opcode.RETURN_VOID }
+        require(motionReturnIdx >= 0) { "Expected return-void in Lid7.u(I, Bitmap)V" }
+        motionPatternMatch.method.addInstructions(
+            motionReturnIdx,
+            """
+                invoke-static {p0}, LVibeGramAmoledTheme;->applyAmoledMotion(Lid7;)V
+            """
+        )
+
+        // Hook Theme.loadWallpaper (Lhjb;->p1(...)Drawable) before caching into Lhjb;->d0.
+        val loadWallpaperMatch = loadWallpaperFingerprint.matchAll(1..1).single()
+        val p1Insns = loadWallpaperMatch.method.implementation!!.instructions
+        val sputD0Indices = p1Insns.indices.filter { idx ->
+            val insn = p1Insns[idx]
+            if (insn.opcode == Opcode.SPUT_OBJECT && insn is ReferenceInstruction && insn is OneRegisterInstruction) {
+                val ref = insn.reference as? FieldReference
+                ref != null && ref.definingClass == "Lhjb;" && ref.name == "d0"
+            } else {
+                false
+            }
+        }
+        require(sputD0Indices.isNotEmpty()) { "Expected sput-object Lhjb;->d0 in Lhjb.p1" }
+        for (idx in sputD0Indices.asReversed()) {
+            val reg = (p1Insns[idx] as OneRegisterInstruction).registerA
+            loadWallpaperMatch.method.addInstructions(
+                idx,
+                """
+                    invoke-static/range {v$reg .. v$reg}, LVibeGramAmoledTheme;->applyAmoledWallpaper(Landroid/graphics/drawable/Drawable;)Landroid/graphics/drawable/Drawable;
+                    move-result-object v$reg
+                """
+            )
+        }
+
+        // Hook Theme.createDefaultWallpaper (Lhjb;->Y0(Z)Drawable) before every return-object.
+        val defaultWallpaperMatch = createDefaultWallpaperFingerprint.matchAll(1..1).single()
+        val y0Insns = defaultWallpaperMatch.method.implementation!!.instructions
+        val y0Returns = y0Insns.indices.filter { y0Insns[it].opcode == Opcode.RETURN_OBJECT }
+        require(y0Returns.isNotEmpty()) { "Expected return-object in Lhjb.Y0(Z)Drawable" }
+        for (idx in y0Returns.asReversed()) {
+            val reg = (y0Insns[idx] as OneRegisterInstruction).registerA
+            defaultWallpaperMatch.method.addInstructions(
+                idx,
+                """
+                    invoke-static/range {v$reg .. v$reg}, LVibeGramAmoledTheme;->applyAmoledWallpaper(Landroid/graphics/drawable/Drawable;)Landroid/graphics/drawable/Drawable;
+                    move-result-object v$reg
+                """
+            )
+        }
     }
 }
 
@@ -150,5 +206,56 @@ private val sectionCardColorFingerprint = Fingerprint(
             method.name == "getSectionColorForDecoration" &&
             method.parameterTypes.isEmpty() &&
             method.returnType == "I"
+    }
+)
+
+private val motionSetPatternFingerprint = Fingerprint(
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IPUT_OBJECT,
+            definingClass = "Lid7;",
+            name = "t",
+            type = "Landroid/graphics/Bitmap;"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lid7;" &&
+            method.name == "u" &&
+            method.parameterTypes.map { it.toString() } == listOf("I", "Landroid/graphics/Bitmap;") &&
+            method.returnType == "V"
+    }
+)
+
+private val loadWallpaperFingerprint = Fingerprint(
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.SPUT_OBJECT,
+            definingClass = "Lhjb;",
+            name = "d0",
+            type = "Landroid/graphics/drawable/Drawable;"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lhjb;" &&
+            method.name == "p1" &&
+            method.parameterTypes.size == 6 &&
+            method.returnType == "Landroid/graphics/drawable/Drawable;"
+    }
+)
+
+private val createDefaultWallpaperFingerprint = Fingerprint(
+    filters = listOf(
+        methodCall(
+            definingClass = "Lid7;",
+            name = "u",
+            parameters = listOf("I", "Landroid/graphics/Bitmap;"),
+            returnType = "V"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lhjb;" &&
+            method.name == "Y0" &&
+            method.parameterTypes.map { it.toString() } == listOf("Z") &&
+            method.returnType == "Landroid/graphics/drawable/Drawable;"
     }
 )

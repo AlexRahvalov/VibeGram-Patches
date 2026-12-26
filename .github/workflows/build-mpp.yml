@@ -6,11 +6,17 @@ on:
       - main
     paths-ignore:
       - 'docs/**'
+      - 'CHANGELOG.md'
+      - 'patches-bundle.json'
+      - 'patches-list.json'
   pull_request:
     branches:
       - main
     paths-ignore:
       - 'docs/**'
+      - 'CHANGELOG.md'
+      - 'patches-bundle.json'
+      - 'patches-list.json'
   workflow_dispatch:
 
 permissions:
@@ -18,7 +24,7 @@ permissions:
 
 jobs:
   build-mpp:
-    name: Build and checksum MPP
+    name: Build, verify, and checksum MPP
     runs-on: ubuntu-latest
     steps:
       - name: Check out sources
@@ -39,7 +45,7 @@ jobs:
       - name: Build patches bundle
         run: gradle --no-daemon :patches:buildAndroid
 
-      - name: Verify MPP output and calculate SHA-256
+      - name: Verify MPP integrity and calculate SHA-256
         shell: bash
         run: |
           set -euo pipefail
@@ -49,8 +55,10 @@ jobs:
             printf '%s\n' "${mpp_files[@]}" >&2
             exit 1
           fi
+          python3 scripts/verify_mpp.py "${mpp_files[0]}" --write-patches-list build/patches-list.json
           mkdir -p build/ci-artifacts
           cp "${mpp_files[0]}" build/ci-artifacts/
+          cp build/patches-list.json build/ci-artifacts/
           (
             cd build/ci-artifacts
             sha256sum "$(basename "${mpp_files[0]}")" | tee SHA256SUMS

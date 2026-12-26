@@ -4,6 +4,7 @@ import android.util.SparseArray;
 import android.view.View;
 import app.vibegram.extension.settings.VibeGramSettingsCategory;
 import app.vibegram.extension.settings.VibeGramSettingsRegistry;
+import app.vibegram.extension.settings.VibeGramStrings;
 import java.util.ArrayList;
 import java.util.List;
 import org.telegram.ui.ActionBar.e;
@@ -43,7 +44,8 @@ public final class VibeGramSettingsScreen extends s4c {
 
     @Override
     public CharSequence a0() {
-        return "Настройки VibeGram";
+        VibeGramLocale.install();
+        return VibeGramStrings.pick("Настройки VibeGram", "VibeGram Settings");
     }
 
     @Override
@@ -74,11 +76,12 @@ public final class VibeGramSettingsScreen extends s4c {
         if (items == null) {
             return;
         }
+        VibeGramLocale.install();
         renderedCategories.clear();
         Context context = resolveContext();
         List<VibeGramSettingsCategory> categories = VibeGramSettingsRegistry.getCategories();
 
-        items.add(h3c.v("Категории"));
+        items.add(h3c.v(VibeGramStrings.pick("Категории", "Categories")));
 
         int nextId = CATEGORY_ID_BASE;
         for (int i = 0; i < categories.size(); i++) {
@@ -107,8 +110,14 @@ public final class VibeGramSettingsScreen extends s4c {
         }
 
         String footer = categories.size() <= 1
-                ? "Подключённые категории настроек патчей будут отображаться здесь."
-                : "Выберите категорию, чтобы открыть её разделы и параметры.";
+                ? VibeGramStrings.pick(
+                        "Подключённые категории настроек патчей будут отображаться здесь.",
+                        "Enabled patch settings categories will appear here."
+                )
+                : VibeGramStrings.pick(
+                        "Выберите категорию, чтобы открыть её разделы и параметры.",
+                        "Select a category to open its sections and options."
+                );
         items.add(h3c.D(footer));
     }
 
@@ -146,6 +155,12 @@ public final class VibeGramSettingsScreen extends s4c {
         }
         if (VibeGramSettingsRegistry.CATEGORY_APPEARANCE.equals(id)) {
             return new VibeGramAppearanceGroupScreen();
+        }
+        if (VibeGramSettingsRegistry.CATEGORY_CHATS.equals(id)) {
+            return new VibeGramChatsGroupScreen();
+        }
+        if (VibeGramSettingsRegistry.CATEGORY_PRIVACY.equals(id)) {
+            return new VibeGramPrivacyGroupScreen();
         }
         return new VibeGramSettingsGroupScreen(id, category.getTitle());
     }

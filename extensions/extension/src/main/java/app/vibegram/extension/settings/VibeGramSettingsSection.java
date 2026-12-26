@@ -9,8 +9,8 @@ import java.util.List;
  */
 public final class VibeGramSettingsSection {
     private final String id;
-    private final String title;
-    private final String footer;
+    private final VibeGramStrings.TextProvider titleProvider;
+    private final VibeGramStrings.TextProvider footerProvider;
     private final List<VibeGramSettingItem> items;
 
     public VibeGramSettingsSection(
@@ -19,9 +19,18 @@ public final class VibeGramSettingsSection {
             String footer,
             List<VibeGramSettingItem> items
     ) {
+        this(id, VibeGramStrings.literal(title), VibeGramStrings.literal(footer), items);
+    }
+
+    public VibeGramSettingsSection(
+            String id,
+            VibeGramStrings.TextProvider titleProvider,
+            VibeGramStrings.TextProvider footerProvider,
+            List<VibeGramSettingItem> items
+    ) {
         this.id = id;
-        this.title = title;
-        this.footer = footer;
+        this.titleProvider = titleProvider;
+        this.footerProvider = footerProvider;
         if (items == null || items.isEmpty()) {
             this.items = Collections.emptyList();
         } else {
@@ -34,11 +43,11 @@ public final class VibeGramSettingsSection {
     }
 
     public String getTitle() {
-        return title;
+        return titleProvider != null ? titleProvider.getText() : null;
     }
 
     public String getFooter() {
-        return footer;
+        return footerProvider != null ? footerProvider.getText() : null;
     }
 
     public List<VibeGramSettingItem> getItems() {

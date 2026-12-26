@@ -21,7 +21,7 @@ import com.android.tools.smali.dexlib2.Opcode
 val vibeGramSettingsPatch = patch(
     name = "VibeGram Settings",
     description = "Adds a native VibeGram settings section to Telegram settings that follows the active Telegram theme.",
-    default = false
+    default = true
 ) {
     compatibleWith(
         Compatibility(

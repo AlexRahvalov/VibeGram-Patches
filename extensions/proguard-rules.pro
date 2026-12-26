@@ -2,15 +2,23 @@
 -dontobfuscate
 
 # Keep VibeGram extension entry points, multi-level screens, and extensible settings API.
+-keep class VibeGramLocale { *; }
 -keep class VibeGramSettingsBridge { *; }
 -keep class VibeGramSettingsBridge$* { *; }
 -keep class VibeGramSettingsScreen { *; }
 -keep class VibeGramSettingsGroupScreen { *; }
 -keep class VibeGramAppearanceGroupScreen { *; }
+-keep class VibeGramChatsGroupScreen { *; }
 -keep class VibeGramPrivacyGroupScreen { *; }
 -keep class VibeGramAboutGroupScreen { *; }
 -keep class VibeGramAmoledTheme { *; }
 -keep class VibeGramAmoledTheme$* { *; }
 -keep class VibeGramGhostMode { *; }
 -keep class VibeGramGhostMode$* { *; }
+-keep class VibeGramSponsoredMessages { *; }
+-keep class VibeGramSponsoredMessages$* { *; }
+-keep class VibeGramContentRestrictions { *; }
+-keep class VibeGramContentRestrictions$* { *; }
+-keep class VibeGramHideStories { *; }
+-keep class VibeGramHideStories$* { *; }
 -keep class app.vibegram.extension.settings.** { *; }
