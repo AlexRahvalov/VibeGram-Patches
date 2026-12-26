@@ -1,0 +1,196 @@
+name: Release MPP
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'SemVer version (e.g. 0.2.0-dev.1 for dev, 1.0.0 for stable)'
+        required: true
+        type: string
+      channel:
+        description: 'Release channel (updates dev or main bundle metadata)'
+        required: true
+        default: 'dev'
+        type: choice
+        options:
+          - dev
+          - stable
+      notes:
+        description: 'Release notes in English (Markdown sections such as ### Added / ### Fixed)'
+        required: true
+        type: string
+      source_ref:
+        description: 'Optional branch/tag/SHA to build from (defaults to workflow ref)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release-mpp:
+    name: Build, verify, and publish MPP release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate release inputs
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          set -euo pipefail
+          if [[ "${CHANNEL}" == "dev" ]]; then
+            if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+$ ]]; then
+              echo "ERROR: dev channel requires X.Y.Z-dev.N version, got: ${VERSION}" >&2
+              exit 1
+            fi
+          else
+            if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "ERROR: stable channel requires X.Y.Z version, got: ${VERSION}" >&2
+              exit 1
+            fi
+          fi
+
+      - name: Check out build sources
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.ref }}
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.9.4'
+          cache-provider: basic
+
+      - name: Build versioned patches bundle
+        env:
+          VERSION: ${{ inputs.version }}
+        run: gradle --no-daemon -Pversion="${VERSION}" :patches:buildAndroid
+
+      - name: Verify MPP integrity and prepare release assets
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          mpp_path="patches/build/libs/patches-${VERSION}.mpp"
+          if [[ ! -f "${mpp_path}" ]]; then
+            echo "ERROR: Expected ${mpp_path} not found:" >&2
+            ls -la patches/build/libs >&2
+            exit 1
+          fi
+          mkdir -p /tmp/vibegram-release-assets
+          python3 scripts/verify_mpp.py "${mpp_path}" \
+            --expected-version "${VERSION}" \
+            --write-patches-list /tmp/vibegram-release-assets/patches-list.json
+          cp "${mpp_path}" /tmp/vibegram-release-assets/
+          (
+            cd /tmp/vibegram-release-assets
+            sha256sum "patches-${VERSION}.mpp" | tee SHA256SUMS
+          )
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          CHANNEL: ${{ inputs.channel }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          today=$(date -u +%Y-%m-%d)
+          tag="v${VERSION}"
+          build_sha=$(git rev-parse HEAD)
+          cat <<EOF > /tmp/vibegram-release-assets/release-notes.md
+          ## ${VERSION} (${today})
+
+          ${NOTES}
+          EOF
+
+          prerelease_flag=()
+          if [[ "${CHANNEL}" == "dev" ]]; then
+            prerelease_flag+=(--prerelease)
+          fi
+
+          if gh release view "${tag}" >/dev/null 2>&1; then
+            echo "ERROR: Release ${tag} already exists." >&2
+            exit 1
+          fi
+
+          gh release create "${tag}" \
+            "/tmp/vibegram-release-assets/patches-${VERSION}.mpp" \
+            "/tmp/vibegram-release-assets/SHA256SUMS" \
+            --target "${build_sha}" \
+            --title "VibeGram Patches ${tag}" \
+            --notes-file /tmp/vibegram-release-assets/release-notes.md \
+            "${prerelease_flag[@]}"
+
+      - name: Update patches-bundle.json, patches-list.json, and CHANGELOG.md on target branch
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          CHANNEL: ${{ inputs.channel }}
+          NOTES: ${{ inputs.notes }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          target_branch="dev"
+          if [[ "${CHANNEL}" == "stable" ]]; then
+            target_branch="main"
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin "${target_branch}"
+          git checkout -B "${target_branch}" "origin/${target_branch}"
+
+          cp /tmp/vibegram-release-assets/patches-list.json patches-list.json
+
+          python3 - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+
+          version = os.environ["VERSION"]
+          repo = os.environ["REPO"]
+          notes = os.environ["NOTES"].strip()
+          now = datetime.now(timezone.utc)
+          today = now.strftime("%Y-%m-%d")
+          created_at = now.strftime("%Y-%m-%dT%H:%M:%S")
+          entry = f"## {version} ({today})\n\n{notes}"
+
+          bundle = {
+              "created_at": created_at,
+              "description": entry,
+              "download_url": f"https://github.com/{repo}/releases/download/v{version}/patches-{version}.mpp",
+              "signature_download_url": "",
+              "page_url": f"https://github.com/{repo}/releases/tag/v{version}",
+              "version": version,
+          }
+          with open("patches-bundle.json", "w", encoding="utf-8") as f:
+              json.dump(bundle, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+
+          existing = ""
+          if os.path.exists("CHANGELOG.md"):
+              with open("CHANGELOG.md", "r", encoding="utf-8") as f:
+                  existing = f.read()
+
+          header = "# Changelog\n\n"
+          body = existing[len(header):].lstrip() if existing.startswith("# Changelog") else existing.lstrip()
+          new_changelog = header + entry + ("\n\n" + body if body else "\n")
+          with open("CHANGELOG.md", "w", encoding="utf-8") as f:
+              f.write(new_changelog)
+          PY
+
+          git add patches-bundle.json patches-list.json CHANGELOG.md
+          git commit -m "chore(release): publish ${VERSION} (${CHANNEL})"
+          git push origin "${target_branch}"
