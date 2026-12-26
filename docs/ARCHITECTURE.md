@@ -13,12 +13,13 @@
   - `chats/UnlockContentRestrictionsPatch.kt` — снятие `noforwards` (`Lx87.E2`, `Lx87.m2`, `Lx87.Q2`) и точечный обход `FLAG_SECURE` для защищённых чатов/каналов/медиа (`Lci1.run`, `Lzl8.run`, `Lab1.run`, `Luyb.J0`) с сохранением `FLAG_SECURE` на экране код-пароля (`LaunchActivity.c1` / `Lcx5`) и в секретных чатах (`EncryptedChat != null`);
   - `chats/HideStoriesPatch.kt` — скрытие панели и колец историй (`Lp1b.H/I/J/K`);
   - `chats/AntiDeletePatch.kt` — сохранение удалённых сообщений в обычных чатах и каналах (`Lx87.Y3`, `Lnb7.R0` с пропуском `mid <= 0` для секретных чатов) и нативный значок `🗑` в `Lf92.X2` (`T9`/`P9`/`Q9`, `Lhjb.T2`);
+  - `chats/EditHistoryPatch.kt` — сохранение локальных версий текста сообщений при новых/изменённых обновлениях (`Lx87.Y3`) и отображении (`Lf92.X2`), нативный значок `✎` и просмотр версий через `VibeGramDialogs`;
   - `auth/CustomApiCredentialsPatch.kt` — локальные опции `api_id` / `api_hash` при патчинге (`default = false`);
   - `buildcheck/BuildCheckPatch.kt` — диагностический no-op патч (`default = false`).
 - `extensions/extension/` — Java-расширение (`extensions/extension.mpe`):
   - `app.vibegram.extension.settings.*` — реестр категорий и секций (`VibeGramSettingsRegistry`), динамическая локализация `EN/RU` (`VibeGramStrings`), хранилище `SharedPreferences` с пропуском изолированных процессов (`VibeGramSettingsStore`), безопасная диагностика без ПДн (`VibeGramDiagnostics`), логгер `VibeGramLog` (тег `VibeGram`, только точка отказа и имя класса исключения) и `VibeGramGhostBadgeDrawable`;
   - экраны настроек (`VibeGramSettingsScreen`, `VibeGramPrivacyGroupScreen`, `VibeGramChatsGroupScreen`, `VibeGramAppearanceGroupScreen`, `VibeGramAboutGroupScreen`), наследующие `UniversalFragment` (`Ls4c` → `org.telegram.ui.ActionBar.e`);
-  - рантайм-контроллеры (`VibeGramLocale`, `VibeGramAmoledTheme`, `VibeGramGhostMode`, `VibeGramGhostBadge`, `VibeGramSponsoredMessages`, `VibeGramContentRestrictions`, `VibeGramHideStories`, `VibeGramAntiDelete` + `VibeGramAntiDeleteStore`).
+  - рантайм-контроллеры (`VibeGramLocale`, `VibeGramAmoledTheme`, `VibeGramGhostMode`, `VibeGramGhostBadge`, `VibeGramSponsoredMessages`, `VibeGramContentRestrictions`, `VibeGramHideStories`, `VibeGramAntiDelete` + `VibeGramAntiDeleteStore`, `VibeGramEditHistory` + `VibeGramEditHistoryStore`).
 - `stubs/telegram-api/` — `compileOnly`-заглушки Telegram `13.4.6 (74211)` (не попадают в DEX расширения).
 - `extensions/proguard-rules.pro` — `-dontobfuscate` и `-keep` для всех точек входа расширения.
 - `scripts/verify_mpp.py` — CI-проверка `.mpp` (манифест, версия, 0 утечек заглушек — список классов берётся из `stubs/telegram-api`, 0 коллизий коротких имён классов, генерация `patches-list.json`).
