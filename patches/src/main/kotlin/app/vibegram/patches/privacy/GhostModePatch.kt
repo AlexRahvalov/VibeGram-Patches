@@ -8,6 +8,14 @@ import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.vibegram.patches.settings.vibeGramSettingsPatch
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+
+private const val R_STRING_ONLINE = 0x7f0fe2adL
 
 /**
  * Adds a Privacy / Ghost Mode category to VibeGram Settings, selectively blocks
@@ -70,6 +78,52 @@ val ghostModePatch = patch(
                 :vg_ghost_default_status
             """
         )
+
+        val profileMatch = profileUpdateDataFingerprint.matchAll(1..1).single()
+        val instructions = profileMatch.method.implementation!!.instructions
+        val onlineRegs = mutableSetOf<Int>()
+        val hookSites = mutableListOf<Pair<Int, Int>>()
+
+        for (i in instructions.indices) {
+            val insn = instructions[i]
+            if (insn is WideLiteralInstruction && insn is OneRegisterInstruction) {
+                if (insn.wideLiteral == R_STRING_ONLINE) {
+                    onlineRegs.add(insn.registerA)
+                } else {
+                    onlineRegs.remove(insn.registerA)
+                }
+            } else if (insn.opcode == Opcode.INVOKE_STATIC && insn is ReferenceInstruction && insn is FiveRegisterInstruction) {
+                val ref = insn.reference as? MethodReference
+                if (ref != null &&
+                    ref.definingClass == "Ln76;" &&
+                    ref.name == "M0" &&
+                    ref.parameterTypes.size == 2 &&
+                    ref.parameterTypes[0].toString() == "I" &&
+                    ref.parameterTypes[1].toString() == "Ljava/lang/String;" &&
+                    ref.returnType == "Ljava/lang/String;" &&
+                    onlineRegs.contains(insn.registerC)
+                ) {
+                    val nextInsn = instructions.getOrNull(i + 1)
+                    if (nextInsn != null && nextInsn.opcode == Opcode.MOVE_RESULT_OBJECT && nextInsn is OneRegisterInstruction) {
+                        hookSites.add((i + 2) to nextInsn.registerA)
+                    }
+                }
+            }
+        }
+
+        require(hookSites.isNotEmpty()) {
+            "Expected at least one self-profile Online string lookup in ProfileActivity.o4(Z)V"
+        }
+
+        for ((insertIndex, resultReg) in hookSites.asReversed()) {
+            profileMatch.method.addInstructions(
+                insertIndex,
+                """
+                    invoke-static/range {v$resultReg .. v$resultReg}, LVibeGramGhostMode;->overrideLocalProfileOnline(Ljava/lang/String;)Ljava/lang/String;
+                    move-result-object v$resultReg
+                """
+            )
+        }
     }
 }
 
@@ -120,5 +174,18 @@ private val formatUserStatusFingerprint = Fingerprint(
             method.parameterTypes[2].toString() == "[Z" &&
             method.parameterTypes[3].toString() == "[Z" &&
             method.returnType == "Ljava/lang/String;"
+    }
+)
+
+private val profileUpdateDataFingerprint = Fingerprint(
+    filters = listOf(
+        string("OnlineCount")
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lorg/telegram/ui/ProfileActivity;" &&
+            method.name == "o4" &&
+            method.parameterTypes.size == 1 &&
+            method.parameterTypes[0].toString() == "Z" &&
+            method.returnType == "V"
     }
 )

@@ -281,6 +281,16 @@ public final class VibeGramGhostMode implements
         }
     }
 
+    /**
+     * Local status override for ProfileActivity's direct self-profile R.string.Online lookup.
+     */
+    public static String overrideLocalProfileOnline(String original) {
+        if (masterEnabled && hideOnline && hideLocalOnline) {
+            return "Режим призрака";
+        }
+        return original;
+    }
+
     private static void pushOfflineNow() {
         for (int account = 0; account < MAX_ACCOUNTS; account++) {
             try {
