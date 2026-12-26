@@ -22,11 +22,14 @@ import org.telegram.ui.ActionBar.e;
  *
  * Registers the Level-1 "Приватность" category (opening VibeGramPrivacyGroupScreen),
  * selectively blocks outgoing privacy-sensitive MTProto requests inside
- * ConnectionsManager.sendRequestInternal(TLObject, ...), pushes an immediate
- * offline status when enabled, overrides the local self-profile status label with
+ * ConnectionsManager.sendRequestInternal(TLObject, ...), pushes offline/online
+ * status transitions immediately, overrides the local self-profile status label with
  * real last-seen time, and optionally defers outgoing messages via Telegram's native
- * scheduleDate (SendMessagesHelper.sendMessage / Lh4a.q0(Lf4a)) so sending does not
- * expose online status.
+ * scheduleDate (SendMessagesHelper.sendMessage / Lh4a.q0(Lf4a)).
+ *
+ * Disabling the master Ghost Mode toggle immediately disables all dependent sub-toggles
+ * (preserving the user's previous sub-toggle selection to restore when re-enabled) and
+ * restores normal Telegram online presence.
  */
 public final class VibeGramGhostMode implements
         VibeGramSettingItem.ValueProvider,
@@ -41,9 +44,24 @@ public final class VibeGramGhostMode implements
     public static final String KEY_DEFERRED_SEND = "ghost_deferred_send";
     public static final String KEY_DEFERRED_DELAY_SEC = "ghost_deferred_delay_sec";
     private static final String KEY_LAST_OFFLINE_SEC = "ghost_last_offline_sec";
+    private static final String KEY_SAVED_SUB_MASK = "ghost_saved_sub_mask";
+
+    private static final int MASK_HIDE_READ = 1;
+    private static final int MASK_HIDE_TYPING = 1 << 1;
+    private static final int MASK_HIDE_STORY_VIEWS = 1 << 2;
+    private static final int MASK_HIDE_ONLINE = 1 << 3;
+    private static final int MASK_HIDE_LOCAL_ONLINE = 1 << 4;
+    private static final int MASK_DEFERRED_SEND = 1 << 5;
+    private static final int MASK_ALL_SUBS =
+            MASK_HIDE_READ
+                    | MASK_HIDE_TYPING
+                    | MASK_HIDE_STORY_VIEWS
+                    | MASK_HIDE_ONLINE
+                    | MASK_HIDE_LOCAL_ONLINE
+                    | MASK_DEFERRED_SEND;
 
     private static final boolean DEFAULT_MASTER = false;
-    private static final boolean DEFAULT_SUB_OPTION = true;
+    private static final boolean DEFAULT_SUB_OPTION = false;
     private static final int DEFAULT_DELAY_SEC = 15;
     private static final int[] DELAY_OPTIONS_SEC = new int[] { 10, 15, 30 };
     private static final long SUPPRESS_OPEN_SCHEDULED_WINDOW_MS = 1800L;
@@ -94,6 +112,7 @@ public final class VibeGramGhostMode implements
     private static volatile Field mcStatusSettingField;
     private static volatile Field mcStatusSentField;
     private static volatile Field mcLastStatusTimeField;
+    private static volatile Field mcStatusRequestField;
 
     private VibeGramGhostMode() {
     }
@@ -141,24 +160,35 @@ public final class VibeGramGhostMode implements
             appContext = app != null ? app : context;
         }
         masterEnabled = VibeGramSettingsStore.getBoolean(context, KEY_MASTER, DEFAULT_MASTER);
-        hideRead = VibeGramSettingsStore.getBoolean(context, KEY_HIDE_READ, DEFAULT_SUB_OPTION);
-        hideTyping = VibeGramSettingsStore.getBoolean(context, KEY_HIDE_TYPING, DEFAULT_SUB_OPTION);
-        hideStoryViews = VibeGramSettingsStore.getBoolean(
-                context,
-                KEY_HIDE_STORY_VIEWS,
-                DEFAULT_SUB_OPTION
-        );
-        hideOnline = VibeGramSettingsStore.getBoolean(context, KEY_HIDE_ONLINE, DEFAULT_SUB_OPTION);
-        hideLocalOnline = VibeGramSettingsStore.getBoolean(
-                context,
-                KEY_HIDE_LOCAL_ONLINE,
-                DEFAULT_SUB_OPTION
-        );
-        deferredSend = VibeGramSettingsStore.getBoolean(
-                context,
-                KEY_DEFERRED_SEND,
-                DEFAULT_SUB_OPTION
-        );
+        if (masterEnabled) {
+            hideRead = VibeGramSettingsStore.getBoolean(context, KEY_HIDE_READ, true);
+            hideTyping = VibeGramSettingsStore.getBoolean(context, KEY_HIDE_TYPING, true);
+            hideStoryViews = VibeGramSettingsStore.getBoolean(context, KEY_HIDE_STORY_VIEWS, true);
+            hideOnline = VibeGramSettingsStore.getBoolean(context, KEY_HIDE_ONLINE, true);
+            hideLocalOnline = VibeGramSettingsStore.getBoolean(context, KEY_HIDE_LOCAL_ONLINE, true);
+            deferredSend = VibeGramSettingsStore.getBoolean(context, KEY_DEFERRED_SEND, true);
+            if (currentSubMask() == 0) {
+                masterEnabled = false;
+                VibeGramSettingsStore.setBoolean(context, KEY_MASTER, false);
+            }
+        } else {
+            // Ensure no stale dependent sub-toggles remain enabled while Ghost Mode is off.
+            int staleMask = readStoredSubMask(context);
+            if (staleMask != 0) {
+                int saved = VibeGramSettingsStore.getInt(context, KEY_SAVED_SUB_MASK, 0);
+                if (saved == 0) {
+                    VibeGramSettingsStore.setInt(context, KEY_SAVED_SUB_MASK, staleMask);
+                }
+                applySubMask(context, 0);
+            } else {
+                hideRead = false;
+                hideTyping = false;
+                hideStoryViews = false;
+                hideOnline = false;
+                hideLocalOnline = false;
+                deferredSend = false;
+            }
+        }
         deferredDelaySec = normalizeDelaySec(
                 VibeGramSettingsStore.getInt(context, KEY_DEFERRED_DELAY_SEC, DEFAULT_DELAY_SEC)
         );
@@ -183,8 +213,8 @@ public final class VibeGramGhostMode implements
                 "vibegram_privacy_master",
                 VibeGramStrings.text("Режим призрака", "Ghost Mode"),
                 VibeGramStrings.text(
-                        "Главный переключатель. При включении сразу отправляет на сервер статус «не в сети» и блокирует выбранные события; при отключении возвращает обычный статус «в сети».",
-                        "Master switch. Pushes offline status immediately on enable and restores normal online presence immediately on disable."
+                        "Главный переключатель. При отключении выключает все зависимые параметры ниже и сразу возвращает обычный статус «в сети»; при повторном включении восстанавливает выбранные параметры.",
+                        "Master switch. Turning it off disables all dependent options below and immediately restores normal online status; turning it back on restores your selected options."
                 ),
                 VibeGramSettingItem.toggle(
                         KEY_MASTER,
@@ -193,16 +223,7 @@ public final class VibeGramGhostMode implements
                         new VibeGramSettingItem.OnToggleListener() {
                             @Override
                             public void onToggle(Context ctx, boolean newValue) {
-                                masterEnabled = newValue;
-                                if (newValue && hideOnline) {
-                                    recordOfflineNow(ctx);
-                                    pushOfflineNow();
-                                } else if (!newValue) {
-                                    lastDeferredSendElapsedMs = 0L;
-                                    clearOfflineTimestamp(ctx);
-                                    pushOnlineNow();
-                                }
-                                notifyStateListeners();
+                                handleMasterToggle(ctx, newValue);
                             }
                         }
                 )
@@ -221,6 +242,7 @@ public final class VibeGramGhostMode implements
                             @Override
                             public void onToggle(Context ctx, boolean newValue) {
                                 hideRead = newValue;
+                                syncMasterAfterSubToggle(ctx, newValue, false);
                             }
                         }
                 )
@@ -238,6 +260,7 @@ public final class VibeGramGhostMode implements
                             @Override
                             public void onToggle(Context ctx, boolean newValue) {
                                 hideTyping = newValue;
+                                syncMasterAfterSubToggle(ctx, newValue, false);
                             }
                         }
                 )
@@ -255,6 +278,7 @@ public final class VibeGramGhostMode implements
                             @Override
                             public void onToggle(Context ctx, boolean newValue) {
                                 hideStoryViews = newValue;
+                                syncMasterAfterSubToggle(ctx, newValue, false);
                             }
                         }
                 )
@@ -272,15 +296,7 @@ public final class VibeGramGhostMode implements
                             @Override
                             public void onToggle(Context ctx, boolean newValue) {
                                 hideOnline = newValue;
-                                if (newValue && masterEnabled) {
-                                    recordOfflineNow(ctx);
-                                    pushOfflineNow();
-                                } else if (!newValue) {
-                                    clearOfflineTimestamp(ctx);
-                                    if (masterEnabled) {
-                                        pushOnlineNow();
-                                    }
-                                }
+                                syncMasterAfterSubToggle(ctx, newValue, true);
                             }
                         }
                 )
@@ -304,6 +320,7 @@ public final class VibeGramGhostMode implements
                             @Override
                             public void onToggle(Context ctx, boolean newValue) {
                                 hideLocalOnline = newValue;
+                                syncMasterAfterSubToggle(ctx, newValue, false);
                             }
                         }
                 )
@@ -325,6 +342,10 @@ public final class VibeGramGhostMode implements
                             @Override
                             public void onToggle(Context ctx, boolean newValue) {
                                 deferredSend = newValue;
+                                if (!newValue) {
+                                    lastDeferredSendElapsedMs = 0L;
+                                }
+                                syncMasterAfterSubToggle(ctx, newValue, false);
                             }
                         }
                 )
@@ -391,6 +412,137 @@ public final class VibeGramGhostMode implements
                         }
                 )
         );
+    }
+
+    private static void handleMasterToggle(Context ctx, boolean enabled) {
+        Context target = ctx != null ? ctx : appContext;
+        if (enabled) {
+            masterEnabled = true;
+            int mask = currentSubMask();
+            if (mask == 0) {
+                int saved = VibeGramSettingsStore.getInt(target, KEY_SAVED_SUB_MASK, MASK_ALL_SUBS);
+                mask = (saved & MASK_ALL_SUBS) != 0 ? (saved & MASK_ALL_SUBS) : MASK_ALL_SUBS;
+                applySubMask(target, mask);
+            }
+            if (hideOnline) {
+                recordOfflineNow(target);
+                pushOfflineNow();
+            }
+        } else {
+            int activeMask = currentSubMask();
+            if (activeMask != 0) {
+                VibeGramSettingsStore.setInt(target, KEY_SAVED_SUB_MASK, activeMask);
+            }
+            masterEnabled = false;
+            lastDeferredSendElapsedMs = 0L;
+            applySubMask(target, 0);
+            clearOfflineTimestamp(target);
+            pushOnlineNow();
+        }
+        notifyStateListeners();
+    }
+
+    private static void syncMasterAfterSubToggle(
+            Context ctx,
+            boolean newValue,
+            boolean isOnlineToggle
+    ) {
+        Context target = ctx != null ? ctx : appContext;
+        int mask = currentSubMask();
+        if (newValue) {
+            VibeGramSettingsStore.setInt(target, KEY_SAVED_SUB_MASK, mask);
+            if (!masterEnabled) {
+                masterEnabled = true;
+                VibeGramSettingsStore.setBoolean(target, KEY_MASTER, true);
+                if (hideOnline) {
+                    recordOfflineNow(target);
+                    pushOfflineNow();
+                }
+                notifyStateListeners();
+            } else if (isOnlineToggle) {
+                recordOfflineNow(target);
+                pushOfflineNow();
+            }
+        } else {
+            if (isOnlineToggle) {
+                clearOfflineTimestamp(target);
+                pushOnlineNow();
+            }
+            if (mask == 0 && masterEnabled) {
+                masterEnabled = false;
+                lastDeferredSendElapsedMs = 0L;
+                VibeGramSettingsStore.setBoolean(target, KEY_MASTER, false);
+                clearOfflineTimestamp(target);
+                if (!isOnlineToggle) {
+                    pushOnlineNow();
+                }
+                notifyStateListeners();
+            } else if (mask != 0) {
+                VibeGramSettingsStore.setInt(target, KEY_SAVED_SUB_MASK, mask);
+            }
+        }
+    }
+
+    private static int currentSubMask() {
+        int mask = 0;
+        if (hideRead) {
+            mask |= MASK_HIDE_READ;
+        }
+        if (hideTyping) {
+            mask |= MASK_HIDE_TYPING;
+        }
+        if (hideStoryViews) {
+            mask |= MASK_HIDE_STORY_VIEWS;
+        }
+        if (hideOnline) {
+            mask |= MASK_HIDE_ONLINE;
+        }
+        if (hideLocalOnline) {
+            mask |= MASK_HIDE_LOCAL_ONLINE;
+        }
+        if (deferredSend) {
+            mask |= MASK_DEFERRED_SEND;
+        }
+        return mask;
+    }
+
+    private static int readStoredSubMask(Context ctx) {
+        int mask = 0;
+        if (VibeGramSettingsStore.getBoolean(ctx, KEY_HIDE_READ, false)) {
+            mask |= MASK_HIDE_READ;
+        }
+        if (VibeGramSettingsStore.getBoolean(ctx, KEY_HIDE_TYPING, false)) {
+            mask |= MASK_HIDE_TYPING;
+        }
+        if (VibeGramSettingsStore.getBoolean(ctx, KEY_HIDE_STORY_VIEWS, false)) {
+            mask |= MASK_HIDE_STORY_VIEWS;
+        }
+        if (VibeGramSettingsStore.getBoolean(ctx, KEY_HIDE_ONLINE, false)) {
+            mask |= MASK_HIDE_ONLINE;
+        }
+        if (VibeGramSettingsStore.getBoolean(ctx, KEY_HIDE_LOCAL_ONLINE, false)) {
+            mask |= MASK_HIDE_LOCAL_ONLINE;
+        }
+        if (VibeGramSettingsStore.getBoolean(ctx, KEY_DEFERRED_SEND, false)) {
+            mask |= MASK_DEFERRED_SEND;
+        }
+        return mask;
+    }
+
+    private static void applySubMask(Context ctx, int mask) {
+        hideRead = (mask & MASK_HIDE_READ) != 0;
+        hideTyping = (mask & MASK_HIDE_TYPING) != 0;
+        hideStoryViews = (mask & MASK_HIDE_STORY_VIEWS) != 0;
+        hideOnline = (mask & MASK_HIDE_ONLINE) != 0;
+        hideLocalOnline = (mask & MASK_HIDE_LOCAL_ONLINE) != 0;
+        deferredSend = (mask & MASK_DEFERRED_SEND) != 0;
+
+        VibeGramSettingsStore.setBoolean(ctx, KEY_HIDE_READ, hideRead);
+        VibeGramSettingsStore.setBoolean(ctx, KEY_HIDE_TYPING, hideTyping);
+        VibeGramSettingsStore.setBoolean(ctx, KEY_HIDE_STORY_VIEWS, hideStoryViews);
+        VibeGramSettingsStore.setBoolean(ctx, KEY_HIDE_ONLINE, hideOnline);
+        VibeGramSettingsStore.setBoolean(ctx, KEY_HIDE_LOCAL_ONLINE, hideLocalOnline);
+        VibeGramSettingsStore.setBoolean(ctx, KEY_DEFERRED_SEND, deferredSend);
     }
 
     /**
@@ -651,8 +803,8 @@ public final class VibeGramGhostMode implements
 
     /**
      * Restores normal Telegram online presence immediately when Ghost Mode (or Hide Online)
-     * is disabled: resets MessagesController's cached status state (G2/H2/E2) so periodic
-     * heartbeats resume, and pushes an immediate TL_account.updateStatus(offline=false).
+     * is disabled: resets MessagesController's cached status state (G2/H2/E2/F2) so periodic
+     * heartbeats resume cleanly, and pushes an immediate TL_account.updateStatus(offline=false).
      */
     private static void pushOnlineNow() {
         for (int account = 0; account < MAX_ACCOUNTS; account++) {
@@ -708,9 +860,16 @@ public final class VibeGramGhostMode implements
                 fTime.setAccessible(true);
                 mcLastStatusTimeField = fTime;
             }
+            Field fReq = mcStatusRequestField;
+            if (fReq == null) {
+                fReq = x87.class.getDeclaredField("F2");
+                fReq.setAccessible(true);
+                mcStatusRequestField = fReq;
+            }
             fSetting.setByte(controller, (byte) 0);
             fSent.setBoolean(controller, false);
             fTime.setLong(controller, 0L);
+            fReq.setInt(controller, 0);
         } catch (Throwable t) {
             VibeGramLog.warn("ghost.resetStatusState", t);
         }
