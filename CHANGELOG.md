@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 (2026-12-26)
+
+- Show actual last seen activity time in self profile when Ghost Mode is enabled instead of a static label.
+- Update the Ghost Mode profile status toggle label in VibeGram Settings -> Privacy.
+
 ## 1.2.0 (2026-12-26)
 
 - Auto-switch VibeGram Settings UI between Russian and English based on Telegram's selected in-app language without restarting.
