@@ -48,6 +48,12 @@ jobs:
           gradle-version: '9.9.4'
           cache-provider: basic
 
+      - name: Run script unit tests
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+
+      - name: Lint extension sources (no silent catch)
+        run: python3 scripts/lint_extension.py
+
       - name: Build patches bundle
         run: gradle --no-daemon :patches:buildAndroid
 
