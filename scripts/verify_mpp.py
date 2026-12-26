@@ -133,14 +133,17 @@ def main() -> int:
             return 1
 
         ext_bytes = zf.read("extensions/extension.mpe")
-        with zipfile.ZipFile(io.BytesIO(ext_bytes), "r") as ext_zf:
-            dex_names = sorted(n for n in ext_zf.namelist() if n.endswith(".dex"))
-            if not dex_names:
-                print("ERROR: No .dex files inside extensions/extension.mpe", file=sys.stderr)
-                return 1
-            ext_classes: list[str] = []
-            for dn in dex_names:
-                ext_classes.extend(parse_dex_classes(ext_zf.read(dn)))
+        ext_classes: list[str] = []
+        if ext_bytes.startswith(b"dex\n"):
+            ext_classes.extend(parse_dex_classes(ext_bytes))
+        else:
+            with zipfile.ZipFile(io.BytesIO(ext_bytes), "r") as ext_zf:
+                dex_names = sorted(n for n in ext_zf.namelist() if n.endswith(".dex"))
+                if not dex_names:
+                    print("ERROR: No .dex files inside extensions/extension.mpe", file=sys.stderr)
+                    return 1
+                for dn in dex_names:
+                    ext_classes.extend(parse_dex_classes(ext_zf.read(dn)))
 
         ext_classes = sorted(set(ext_classes))
         leaked_stubs = [
