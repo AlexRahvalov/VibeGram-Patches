@@ -113,6 +113,12 @@ public final class VibeGramAntiDelete implements
                                         : VibeGramStrings.pick("Пусто", "Empty");
                             }
                         },
+                        new VibeGramSettingItem.VisibilityProvider() {
+                            @Override
+                            public boolean isVisible(Context ctx) {
+                                return enabled || VibeGramAntiDeleteStore.getCount() > 0;
+                            }
+                        },
                         new VibeGramSettingItem.OnActionClickListener() {
                             @Override
                             public void onClick(final Context ctx, final Runnable refreshList) {
@@ -148,12 +154,6 @@ public final class VibeGramAntiDelete implements
                                 } else {
                                     performClear.run();
                                 }
-                            }
-                        },
-                        new VibeGramSettingItem.VisibilityProvider() {
-                            @Override
-                            public boolean isVisible(Context ctx) {
-                                return enabled || VibeGramAntiDeleteStore.getCount() > 0;
                             }
                         }
                 )
