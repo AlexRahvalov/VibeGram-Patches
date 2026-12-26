@@ -1,6 +1,7 @@
 package app.vibegram.extension.settings;
 
 import android.content.Context;
+import app.vibegram.extension.BuildConfig;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -34,6 +35,11 @@ public final class VibeGramSettingsRegistry {
     static {
         List<VibeGramSettingItem> infoItems = new ArrayList<VibeGramSettingItem>();
         infoItems.add(VibeGramSettingItem.info("vibegram_about_project", "Проект", "VibeGram"));
+        infoItems.add(VibeGramSettingItem.info(
+                "vibegram_about_version",
+                "Версия патча",
+                BuildConfig.VIBEGRAM_VERSION
+        ));
         infoItems.add(VibeGramSettingItem.info(
                 "vibegram_about_target",
                 "Целевая версия",
@@ -209,7 +215,7 @@ public final class VibeGramSettingsRegistry {
                 new VibeGramSettingItem.ValueProvider() {
                     @Override
                     public CharSequence getValue(Context context) {
-                        return "VibeGram • 13.4.6 (74211)";
+                        return "VibeGram " + BuildConfig.VIBEGRAM_VERSION;
                     }
                 },
                 "settings_features",
