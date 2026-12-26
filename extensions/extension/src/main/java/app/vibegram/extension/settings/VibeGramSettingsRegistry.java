@@ -16,6 +16,7 @@ import java.util.Map;
  */
 public final class VibeGramSettingsRegistry {
     public static final String CATEGORY_APPEARANCE = "vibegram_appearance";
+    public static final String CATEGORY_PRIVACY = "vibegram_privacy";
     public static final String CATEGORY_ABOUT = "vibegram_about";
 
     // Verified in resources.arsc of Telegram Android 13.4.6 (build 74211): drawable/settings_features.
