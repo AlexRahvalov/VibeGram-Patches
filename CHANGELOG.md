@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-dev.5 (2026-12-26)
+
+### Added
+- Add Unlock Content Restrictions patch to allow copying, saving, and screenshots in protected chats and channels.
+- Add live toggles under VibeGram Settings -> Chats -> Content Restrictions.
+
 ## 0.2.0-dev.4 (2026-12-26)
 
 ### Added
