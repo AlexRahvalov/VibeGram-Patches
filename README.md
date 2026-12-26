@@ -10,13 +10,14 @@ An independently developed, modular Morphe patch suite for Telegram Android (`or
 
 | Patch | Bundle default | Toggle default | Summary |
 |---|---|---|---|
-| **VibeGram Settings** | On | — | Multi-level native settings hub (*Privacy*, *Chats*, *Appearance*, *About*) with live EN/RU localization, patch version & module counter, prefilled GitHub bug report, safe diagnostics copy, and live settings reset. |
+| **VibeGram Settings** | On | — | Multi-level native settings hub (*Ghost Mode*, *Content*, *Appearance*, *About*) with live EN/RU localization, patch version, prefilled GitHub bug report, safe diagnostics copy, and live settings reset with confirmation dialog. |
 | **AMOLED Theme** | On | On | True-black (`#000000`) AMOLED palette, `#0E0E0E` OLED cards, and pure-black chat wallpaper with a subtle neutral doodle pattern whenever a dark Telegram theme is active. |
 | **Ghost Mode** | On | Off | Blocks outgoing read receipts, typing status, story views, and online status; pushes offline on enable and immediately restores online on disable; displays real last seen time in self profile; supports deferred sending (`10 / 15 / 30s`). |
 | **Ghost Mode Indicator** | On | On *(when Ghost Mode is on)* | Independent patch adding a live `👻` indicator in Chats (`Telegram 👻`), Contacts, Settings, and self Profile without replacing custom emoji statuses. |
-| **Hide Sponsored Messages** | On | On | Hides channel sponsored messages, video ads, and feed ads with a live toggle under *VibeGram Settings → Chats*. |
+| **Hide Sponsored Messages** | On | On | Hides channel sponsored messages, video ads, and feed ads with a live toggle under *VibeGram Settings → Content*. |
 | **Unlock Content Restrictions** | On | Off | Optionally removes `noforwards` copy/save limits and `FLAG_SECURE` screenshot locks in protected chats and channels while keeping Telegram's Passcode lock screen and Secret Chats protected. |
-| **Hide Stories** | On | Off | Optionally hides the Stories shelf in Chats and avatar story rings under *VibeGram Settings → Chats*. |
+| **Hide Stories** | On | Off | Optionally hides the Stories shelf in Chats and avatar story rings under *VibeGram Settings → Content*. |
+| **Anti-Delete** | On | Off | Optionally keeps deleted messages (yours and others') in non-secret chats and channels and marks them with a `🗑` indicator in the message bubble. |
 | **Custom API Credentials** | Off | — | Supplies custom `api_id` and `api_hash` locally as patcher options without embedding secrets in the bundle. |
 | **VibeGram Build Check** | Off | — | Metadata-only no-op patch used to verify `.mpp` packaging. |
 

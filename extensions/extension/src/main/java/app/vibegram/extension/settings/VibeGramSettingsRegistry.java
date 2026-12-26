@@ -451,6 +451,9 @@ public final class VibeGramSettingsRegistry {
         if ("unlock_screenshots".equals(key)) {
             return VibeGramStrings.pick("Скриншоты", "Screenshots");
         }
+        if ("anti_delete_messages".equals(key)) {
+            return VibeGramStrings.pick("Удалённые", "Deleted");
+        }
         return fallback;
     }
 
