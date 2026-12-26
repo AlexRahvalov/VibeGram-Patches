@@ -5,25 +5,39 @@ import android.os.Bundle;
 import android.view.View;
 
 /**
- * Compile-time-only shape of Telegram's obfuscated ActionBar fragment base.
- * This class must never be packaged into the extension DEX.
+ * Compile-time-only shape of Telegram's obfuscated BaseFragment (org.telegram.ui.ActionBar.e)
+ * verified in Telegram Android 13.4.6 (build 74211). Never packaged into the extension DEX.
  */
 public abstract class e {
-    protected e(Bundle arguments) {
+    public View fragmentView;
+
+    public e(Bundle arguments) {
     }
 
-    public abstract View createView(Context context);
+    public View createView(Context context) {
+        return null;
+    }
+
+    public Context getContext() {
+        return null;
+    }
 
     public boolean presentFragment(e fragment) {
         return false;
     }
 
-    protected int getThemedColor(int key) {
-        return 0;
+    public void setHasOwnBackground(boolean value) {
     }
 
-    // Object is sufficient for compile-time access; the app's DEX owns the real Ldjb return type.
-    protected Object getResourceProvider() {
-        return null;
+    public boolean useSimpleActionBar() {
+        return false;
+    }
+
+    public boolean isSupportEdgeToEdge() {
+        return false;
+    }
+
+    public int getThemedColor(int key) {
+        return 0;
     }
 }
