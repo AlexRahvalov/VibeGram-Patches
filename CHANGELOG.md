@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0-dev.1 (2026-12-26)
+
+### Added
+- Add automatic deferred scheduled send when Ghost Mode is enabled so outgoing messages do not expose online status.
+- Add native toggle and configurable delay (10s / 15s / 30s) under VibeGram Settings -> Privacy.
+
 ## 1.0.1-dev.1 (2026-12-26)
 
 ### Fixed
