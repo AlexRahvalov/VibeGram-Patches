@@ -1,37 +1,42 @@
 # VibeGram Patches
 
-An independently developed patch bundle for Telegram Android (`org.telegram.messenger`, target `13.4.6`, build `74211`) compatible with Morphe tooling.
+An independently developed, modular Morphe patch suite for Telegram Android (`org.telegram.messenger`, target `13.4.6`, build `74211`).
 
-## Project layout
+## Included patches
 
-- `patches/` — Kotlin patch definitions packaged into an `.mpp` bundle.
-- `extensions/` — Android extension module (`extensions/extension.mpe`) and ProGuard/R8 rules.
-- `stubs/telegram-api/` — compile-only stubs for obfuscated Telegram classes (never packaged into the extension DEX).
-- `docs/` — project context ([docs/CONTEXT.md](docs/CONTEXT.md)), architecture, roadmap, research, and reports.
-- `.github/workflows/build-mpp.yml` — CI-only MPP build, SHA-256 generation, and artifact upload.
+| Patch | Default | Summary |
+|---|---|---|
+| **VibeGram Settings** | On | Native multi-level settings hub (*Privacy*, *Chats*, *Appearance*, *About*) integrated into Telegram Settings with live version display, module counter, and live settings reset. |
+| **AMOLED Theme** | On | True-black (`#000000`) AMOLED palette with elevated OLED cards (`#0E0E0E`) across Telegram and VibeGram Settings whenever a dark Telegram theme is active, with a live toggle. |
+| **Ghost Mode** | On *(toggle off)* | Blocks outgoing read receipts, typing status, story views, and online status, pushes immediate `offline=true` on enable, and optionally overrides the local self-profile status label. |
+| **Hide Sponsored Messages** | On | Hides channel sponsored messages, video ads, and feed ads with a live toggle under *VibeGram Settings → Чаты*. |
+| **Unlock Content Restrictions** | On | Bypasses chat/peer `noforwards` copy/save limits and `FLAG_SECURE` screenshot locks with separate live toggles under *VibeGram Settings → Чаты*. |
+| **Hide Stories** | On *(toggle off)* | Optionally hides the Stories shelf in Chats and avatar story rings under *VibeGram Settings → Чаты*. |
+| **Custom API Credentials** | Off | Supplies custom `api_id` and `api_hash` locally as patcher options without embedding secrets in the bundle. |
+| **VibeGram Build Check** | Off | Metadata-only no-op patch used to verify `.mpp` packaging. |
 
-## Included patches (`main`)
+See [docs/CONTEXT.md](docs/CONTEXT.md) for verified readiness levels and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architectural details.
 
-- **VibeGram Settings** — adds a native multi-level VibeGram Settings section to Telegram Settings (`13.4.6`) with category screens, extensible settings registry, and full native Telegram theme inheritance.
-- **AMOLED Theme** — applies a true-black (`#000000`) AMOLED palette with elevated dark cards (`#0E0E0E`) across Telegram and VibeGram Settings whenever a dark Telegram theme is active, with a live toggle under *VibeGram Settings → Оформление*.
-- **Custom API Credentials** — lets users supply `api_id` and `api_hash` locally as patcher options without embedding credentials in the repository or bundle.
-- **VibeGram Build Check** — metadata-only no-op patch (`default = false`) used to verify MPP packaging.
+## Morphe Manager sources
 
-See [docs/CONTEXT.md](docs/CONTEXT.md) for verified readiness levels per patch.
+- **Stable channel (`main`):**
+  - Manifest URL: `https://raw.githubusercontent.com/AlexRahvalov/VibeGram-Patches/main/patches-bundle.json`
+  - Repository URL: `https://github.com/AlexRahvalov/VibeGram-Patches`
+- **Pre-release channel (`dev`):**
+  - Manifest URL: `https://raw.githubusercontent.com/AlexRahvalov/VibeGram-Patches/dev/patches-bundle.json`
+  - Repository branch URL: `https://github.com/AlexRahvalov/VibeGram-Patches/tree/dev`
 
-## Pre-release source (Morphe Manager)
+## Project layout & CI
 
-Pre-release builds are published on the `dev` branch:
+- `patches/` — Kotlin Morphe patch definitions.
+- `extensions/` — Android extension (`extensions/extension.mpe`) and R8 keep rules (`extensions/proguard-rules.pro`).
+- `stubs/telegram-api/` — compile-only stubs for Telegram `13.4.6 (74211)` classes (never packaged into `.mpe`).
+- `scripts/verify_mpp.py` — automated `.mpp` integrity verifier (manifest version, DEX classes, 0 stub leaks, 0 class collisions, `patches-list.json` generation).
+- `.github/workflows/build-mpp.yml` — CI build, integrity verification, SHA-256 checksum, and artifact upload.
+- `.github/workflows/release.yml` — automated SemVer release pipeline (`dev` prereleases and `stable` releases, GitHub Release creation, and `patches-bundle.json` / `patches-list.json` / `CHANGELOG.md` updates).
 
-- Direct manifest URL: `https://raw.githubusercontent.com/AlexRahvalov/VibeGram-Patches/dev/patches-bundle.json`
-- Repository branch URL: `https://github.com/AlexRahvalov/VibeGram-Patches/tree/dev`
-
-## CI artifact
-
-The **Build MPP** workflow builds `patches/build/libs/patches-*.mpp`, writes a `SHA256SUMS` file, and uploads both as a workflow artifact. Documentation-only changes under `docs/**` are ignored.
-
-Builds and tests are run only in GitHub Actions. Do not run Gradle, `javac`, JUnit, or Android SDK locally.
+Builds and tests run only in GitHub Actions. Do not run Gradle, `javac`, JUnit, or Android SDK locally.
 
 ## License
 
-This repository is licensed under the GNU General Public License, version 3.0 only (`GPL-3.0-only`). See [LICENSE](LICENSE). Third-party dependencies and external components may have separate licenses.
+GNU General Public License, version 3.0 only (`GPL-3.0-only`). See [LICENSE](LICENSE). Third-party dependencies and external components may carry their own licenses.
