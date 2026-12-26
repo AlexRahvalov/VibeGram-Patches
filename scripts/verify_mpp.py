@@ -24,6 +24,7 @@ FORBIDDEN_EXACT_CLASSES = {
     "Lh3c;",
     "Lhjb;",
     "Lid7;",
+    "Ln76;",
     "Lq4c;",
     "Ls4c;",
     "Lta;",

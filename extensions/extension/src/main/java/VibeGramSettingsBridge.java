@@ -2,6 +2,7 @@ import android.content.Context;
 import android.content.res.Resources;
 import app.vibegram.extension.settings.VibeGramSettingsCategory;
 import app.vibegram.extension.settings.VibeGramSettingsRegistry;
+import app.vibegram.extension.settings.VibeGramStrings;
 import java.util.ArrayList;
 import org.telegram.ui.ActionBar.e;
 
@@ -21,6 +22,7 @@ public final class VibeGramSettingsBridge {
     private static final int FALLBACK_ICON_RES = 0x7f0807da;
 
     static {
+        VibeGramLocale.install();
         VibeGramSettingsRegistry.registerPatchModule("vibegram_settings");
         VibeGramSettingsRegistry.setAboutScreenFactory(
                 new VibeGramSettingsCategory.ScreenFactory() {
@@ -48,6 +50,7 @@ public final class VibeGramSettingsBridge {
         if (host == null || rows == null) {
             return;
         }
+        VibeGramLocale.install();
         int iconRes = resolveEntryIcon(host);
         rows.add(h3c.D(null));
         rows.add(h3c.v("VibeGram"));
@@ -56,8 +59,8 @@ public final class VibeGramSettingsBridge {
                 ICON_GRADIENT_TOP,
                 ICON_GRADIENT_BOTTOM,
                 iconRes,
-                "Настройки VibeGram",
-                "Параметры патчей",
+                VibeGramStrings.pick("Настройки VibeGram", "VibeGram Settings"),
+                VibeGramStrings.pick("Параметры патчей", "Patch settings"),
                 null
         );
         if (row != null) {

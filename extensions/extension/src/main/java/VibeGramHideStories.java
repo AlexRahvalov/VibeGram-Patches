@@ -2,6 +2,7 @@ import android.content.Context;
 import app.vibegram.extension.settings.VibeGramSettingItem;
 import app.vibegram.extension.settings.VibeGramSettingsRegistry;
 import app.vibegram.extension.settings.VibeGramSettingsStore;
+import app.vibegram.extension.settings.VibeGramStrings;
 
 /**
  * Runtime controller for Hide Stories (hides the Stories shelf in Chats and story rings
@@ -28,6 +29,7 @@ public final class VibeGramHideStories implements
             return;
         }
         initialized = true;
+        VibeGramLocale.install();
         enabled = VibeGramSettingsStore.getBoolean(context, PREF_KEY, DEFAULT_ENABLED);
 
         VibeGramSettingsRegistry.registerPatchModule("hide_stories");
@@ -37,11 +39,17 @@ public final class VibeGramHideStories implements
         VibeGramSettingsRegistry.registerSectionItem(
                 VibeGramSettingsRegistry.CATEGORY_CHATS,
                 "vibegram_chats_stories",
-                "Истории",
-                "Скрывает верхнюю панель историй в списке чатов и цветные кольца историй вокруг аватаров.",
+                VibeGramStrings.text("Истории", "Stories"),
+                VibeGramStrings.text(
+                        "Скрывает верхнюю панель историй в списке чатов и цветные кольца историй вокруг аватаров.",
+                        "Hides the top Stories bar in the chat list and colored story rings around avatars."
+                ),
                 VibeGramSettingItem.toggle(
                         PREF_KEY,
-                        "Скрыть панель и кружки историй",
+                        VibeGramStrings.text(
+                                "Скрыть панель и кружки историй",
+                                "Hide Stories bar and avatar rings"
+                        ),
                         DEFAULT_ENABLED,
                         INSTANCE
                 )

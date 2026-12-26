@@ -27,7 +27,7 @@ public final class VibeGramSettingItem {
 
     private final Type type;
     private final String key;
-    private final String title;
+    private final VibeGramStrings.TextProvider titleProvider;
     private final boolean defaultBoolean;
     private final ValueProvider valueProvider;
     private final OnToggleListener toggleListener;
@@ -36,7 +36,7 @@ public final class VibeGramSettingItem {
     private VibeGramSettingItem(
             Type type,
             String key,
-            String title,
+            VibeGramStrings.TextProvider titleProvider,
             boolean defaultBoolean,
             ValueProvider valueProvider,
             OnToggleListener toggleListener,
@@ -44,7 +44,7 @@ public final class VibeGramSettingItem {
     ) {
         this.type = type;
         this.key = key;
-        this.title = title;
+        this.titleProvider = titleProvider;
         this.defaultBoolean = defaultBoolean;
         this.valueProvider = valueProvider;
         this.toggleListener = toggleListener;
@@ -57,10 +57,19 @@ public final class VibeGramSettingItem {
             boolean defaultValue,
             OnToggleListener listener
     ) {
+        return toggle(key, VibeGramStrings.literal(title), defaultValue, listener);
+    }
+
+    public static VibeGramSettingItem toggle(
+            String key,
+            VibeGramStrings.TextProvider titleProvider,
+            boolean defaultValue,
+            OnToggleListener listener
+    ) {
         return new VibeGramSettingItem(
                 Type.TOGGLE,
                 key,
-                title,
+                titleProvider,
                 defaultValue,
                 null,
                 listener,
@@ -74,10 +83,19 @@ public final class VibeGramSettingItem {
             ValueProvider valueProvider,
             OnActionClickListener clickListener
     ) {
+        return action(key, VibeGramStrings.literal(title), valueProvider, clickListener);
+    }
+
+    public static VibeGramSettingItem action(
+            String key,
+            VibeGramStrings.TextProvider titleProvider,
+            ValueProvider valueProvider,
+            OnActionClickListener clickListener
+    ) {
         return new VibeGramSettingItem(
                 Type.ACTION,
                 key,
-                title,
+                titleProvider,
                 false,
                 valueProvider,
                 null,
@@ -86,7 +104,15 @@ public final class VibeGramSettingItem {
     }
 
     public static VibeGramSettingItem info(String key, String title, final String value) {
-        return info(key, title, new ValueProvider() {
+        return info(key, VibeGramStrings.literal(title), value);
+    }
+
+    public static VibeGramSettingItem info(
+            String key,
+            VibeGramStrings.TextProvider titleProvider,
+            final String value
+    ) {
+        return info(key, titleProvider, new ValueProvider() {
             @Override
             public CharSequence getValue(Context context) {
                 return value;
@@ -99,10 +125,18 @@ public final class VibeGramSettingItem {
             String title,
             ValueProvider valueProvider
     ) {
+        return info(key, VibeGramStrings.literal(title), valueProvider);
+    }
+
+    public static VibeGramSettingItem info(
+            String key,
+            VibeGramStrings.TextProvider titleProvider,
+            ValueProvider valueProvider
+    ) {
         return new VibeGramSettingItem(
                 Type.INFO,
                 key,
-                title,
+                titleProvider,
                 false,
                 valueProvider,
                 null,
@@ -119,7 +153,7 @@ public final class VibeGramSettingItem {
     }
 
     public String getTitle() {
-        return title;
+        return titleProvider != null ? titleProvider.getText() : "";
     }
 
     public boolean getDefaultBoolean() {

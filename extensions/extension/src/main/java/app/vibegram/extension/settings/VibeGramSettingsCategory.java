@@ -17,7 +17,7 @@ public final class VibeGramSettingsCategory {
     }
 
     private final String id;
-    private final String title;
+    private final VibeGramStrings.TextProvider titleProvider;
     private final VibeGramSettingItem.ValueProvider subtitleProvider;
     private final String iconName;
     private final int fallbackIconRes;
@@ -37,8 +37,32 @@ public final class VibeGramSettingsCategory {
             List<VibeGramSettingsSection> sections,
             ScreenFactory screenFactory
     ) {
+        this(
+                id,
+                VibeGramStrings.literal(title),
+                subtitleProvider,
+                iconName,
+                fallbackIconRes,
+                iconColorTop,
+                iconColorBottom,
+                sections,
+                screenFactory
+        );
+    }
+
+    public VibeGramSettingsCategory(
+            String id,
+            VibeGramStrings.TextProvider titleProvider,
+            VibeGramSettingItem.ValueProvider subtitleProvider,
+            String iconName,
+            int fallbackIconRes,
+            int iconColorTop,
+            int iconColorBottom,
+            List<VibeGramSettingsSection> sections,
+            ScreenFactory screenFactory
+    ) {
         this.id = id;
-        this.title = title;
+        this.titleProvider = titleProvider;
         this.subtitleProvider = subtitleProvider;
         this.iconName = iconName;
         this.fallbackIconRes = fallbackIconRes;
@@ -59,7 +83,8 @@ public final class VibeGramSettingsCategory {
     }
 
     public String getTitle() {
-        return title;
+        String resolved = titleProvider != null ? titleProvider.getText() : null;
+        return resolved != null ? resolved : id;
     }
 
     public CharSequence getSubtitle(Context context) {
