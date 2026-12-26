@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1-dev.1 (2026-12-26)
+
+- Split Ghost Mode 👻 indicator into an independent Ghost Mode Indicator patch.
+- Scope FLAG_SECURE bypass so Passcode lock screen and Secret Chats stay protected, and remove invalid status-bar hook.
+- Default Unlock Content Restrictions toggles to off and add privacy-safe VibeGramLog error logging.
+- Resolve R.string.Online and R.string.Contacts dynamically without hardcoded resource IDs.
+
 ## 1.3.0 (2026-12-26)
 
 - Show a live 👻 indicator when Ghost Mode is enabled in Chats (Telegram 👻), Contacts (Contacts 👻), Settings, and self Profile.
