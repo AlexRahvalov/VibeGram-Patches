@@ -7,7 +7,10 @@
 -keep class VibeGramSettingsScreen { *; }
 -keep class VibeGramSettingsGroupScreen { *; }
 -keep class VibeGramAppearanceGroupScreen { *; }
+-keep class VibeGramPrivacyGroupScreen { *; }
 -keep class VibeGramAboutGroupScreen { *; }
 -keep class VibeGramAmoledTheme { *; }
 -keep class VibeGramAmoledTheme$* { *; }
+-keep class VibeGramGhostMode { *; }
+-keep class VibeGramGhostMode$* { *; }
 -keep class app.vibegram.extension.settings.** { *; }
