@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1-dev.1 (2026-12-26)
+
+### Fixed
+- Darken chat wallpaper canvas to true black (#000000) in AMOLED mode with a softly visible lighter pattern.
+
 ## 0.2.0-dev.6 (2026-12-26)
 
 ### Added
