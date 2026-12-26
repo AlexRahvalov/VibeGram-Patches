@@ -147,6 +147,38 @@ val ghostModePatch = patch(
                 """
             )
         }
+        // Always hook at index 0 where p0 is guaranteed by ART verifier to be `this`
+        // (R8 may reuse p0 before return instructions in optimized methods).
+        profileMatch.method.addInstructions(
+            0,
+            """
+                invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->scheduleProfileGhostBadge(Lorg/telegram/ui/ActionBar/e;)V
+            """
+        )
+
+        val entryHooks = listOf(
+            profileOnResumeFingerprint to
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyProfileGhostBadge(Lorg/telegram/ui/ActionBar/e;)V",
+            dialogsCreateViewFingerprint to
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->scheduleDialogsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V",
+            dialogsOnResumeFingerprint to
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyDialogsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V",
+            dialogsHeaderUpdateTitleFingerprint to
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->scheduleDialogsHeaderGhostBadge(Ljava/lang/Object;)V",
+            contactsCreateViewFingerprint to
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->scheduleContactsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V",
+            contactsOnResumeFingerprint to
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyContactsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V",
+            settingsUpdateUserFingerprint to
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->scheduleSettingsGhostBadge(Lh7a;)V",
+            settingsOnResumeFingerprint to
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applySettingsGhostBadge(Lh7a;)V"
+        )
+
+        for ((fingerprint, smali) in entryHooks) {
+            val match = fingerprint.matchAll(1..1).single()
+            match.method.addInstructions(0, smali)
+        }
     }
 }
 
@@ -242,6 +274,86 @@ private val openScheduledMessagesFingerprint = Fingerprint(
             method.parameterTypes.size == 2 &&
             method.parameterTypes[0].toString() == "I" &&
             method.parameterTypes[1].toString() == "Z" &&
+            method.returnType == "V"
+    }
+)
+
+private val profileOnResumeFingerprint = Fingerprint(
+    custom = { method, classDef ->
+        classDef.type == "Lorg/telegram/ui/ProfileActivity;" &&
+            method.name == "onResume" &&
+            method.parameterTypes.isEmpty() &&
+            method.returnType == "V"
+    }
+)
+
+private val dialogsCreateViewFingerprint = Fingerprint(
+    custom = { method, classDef ->
+        classDef.type == "Lgf3;" &&
+            method.name == "createView" &&
+            method.parameterTypes.size == 1 &&
+            method.parameterTypes[0].toString() == "Landroid/content/Context;" &&
+            method.returnType == "Landroid/view/View;"
+    }
+)
+
+private val dialogsOnResumeFingerprint = Fingerprint(
+    custom = { method, classDef ->
+        classDef.type == "Lgf3;" &&
+            method.name == "onResume" &&
+            method.parameterTypes.isEmpty() &&
+            method.returnType == "V"
+    }
+)
+
+private val dialogsHeaderUpdateTitleFingerprint = Fingerprint(
+    filters = listOf(
+        string("Stories")
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lcc3;" &&
+            method.name == "p" &&
+            method.parameterTypes.size == 2 &&
+            method.parameterTypes[0].toString() == "Z" &&
+            method.parameterTypes[1].toString() == "Z" &&
+            method.returnType == "V"
+    }
+)
+
+private val contactsCreateViewFingerprint = Fingerprint(
+    custom = { method, classDef ->
+        classDef.type == "Lorg/telegram/ui/ContactsActivity;" &&
+            method.name == "createView" &&
+            method.parameterTypes.size == 1 &&
+            method.parameterTypes[0].toString() == "Landroid/content/Context;" &&
+            method.returnType == "Landroid/view/View;"
+    }
+)
+
+private val contactsOnResumeFingerprint = Fingerprint(
+    custom = { method, classDef ->
+        classDef.type == "Lorg/telegram/ui/ContactsActivity;" &&
+            method.name == "onResume" &&
+            method.parameterTypes.isEmpty() &&
+            method.returnType == "V"
+    }
+)
+
+private val settingsUpdateUserFingerprint = Fingerprint(
+    custom = { method, classDef ->
+        classDef.type == "Lh7a;" &&
+            method.name == "m0" &&
+            method.parameterTypes.size == 1 &&
+            method.parameterTypes[0].toString() == "Lorg/telegram/tgnet/TLRPC\$User;" &&
+            method.returnType == "V"
+    }
+)
+
+private val settingsOnResumeFingerprint = Fingerprint(
+    custom = { method, classDef ->
+        classDef.type == "Lh7a;" &&
+            method.name == "onResume" &&
+            method.parameterTypes.isEmpty() &&
             method.returnType == "V"
     }
 )

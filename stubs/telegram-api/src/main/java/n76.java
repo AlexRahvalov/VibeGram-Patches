@@ -9,6 +9,10 @@ public final class n76 {
         return null;
     }
 
+    public static String L0(int resId) {
+        return null;
+    }
+
     public static String w(long dateSeconds, boolean[] justNow) {
         return null;
     }
