@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-26T13:04:45",
-  "description": "## 1.1.0 (2026-12-26)\n\n- Add optional deferred message sending in Ghost Mode (10s, 15s, or 30s delay) so sending messages keeps your account offline.\n- Keep you inside the active chat after a Ghost Mode deferred send instead of jumping to Scheduled Messages.\n- Add native Deferred Send toggle and delay selector under VibeGram Settings -> Privacy.",
-  "download_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/download/v1.1.0/patches-1.1.0.mpp",
+  "created_at": "2026-12-26T13:57:49",
+  "description": "## 1.2.0 (2026-12-26)\n\n- Auto-switch VibeGram Settings UI between Russian and English based on Telegram's selected in-app language without restarting.\n- Add Feedback section under VibeGram Settings -> About with prefilled GitHub bug report, feature request link, and safe technical diagnostics copy.\n- Add structured GitHub Issue Forms templates for bug reports and feature requests.",
+  "download_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/download/v1.2.0/patches-1.2.0.mpp",
   "signature_download_url": "",
-  "page_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/tag/v1.1.0",
-  "version": "1.1.0"
+  "page_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/tag/v1.2.0",
+  "version": "1.2.0"
 }

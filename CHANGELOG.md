@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 (2026-12-26)
+
+- Auto-switch VibeGram Settings UI between Russian and English based on Telegram's selected in-app language without restarting.
+- Add Feedback section under VibeGram Settings -> About with prefilled GitHub bug report, feature request link, and safe technical diagnostics copy.
+- Add structured GitHub Issue Forms templates for bug reports and feature requests.
+
 ## 1.1.0 (2026-12-26)
 
 - Add optional deferred message sending in Ghost Mode (10s, 15s, or 30s delay) so sending messages keeps your account offline.
