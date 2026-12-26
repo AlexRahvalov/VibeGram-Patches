@@ -19,6 +19,8 @@ import com.android.tools.smali.dexlib2.Opcode
  * Verified against Telegram Android org.telegram.messenger 13.4.6 (build 74211):
  * - Lx87;->Y3(ArrayList, ArrayList, ArrayList, Z, I)Z (MessagesController.processUpdateArray)
  * - Lf92;->X2(Ls07;)V (ChatMessageCell.measureTime)
+ * - Lvr1;->I6(Ls07;, ArrayList, ArrayList, ArrayList)V (ChatActivity.fillMessageMenu)
+ * - Lvr1;->Ta(I)V (ChatActivity.processSelectedOption)
  */
 @Suppress("unused")
 val editHistoryPatch = patch(
@@ -72,6 +74,41 @@ val editHistoryPatch = patch(
                 """
             )
         }
+
+        val fillMenuMatch = fillMessageMenuFingerprint.matchAll(1..1).single()
+        val menuReturnIndices = fillMenuMatch.method.implementation!!.instructions
+            .mapIndexedNotNull { index, insn ->
+                if (insn.opcode == Opcode.RETURN_VOID) index else null
+            }
+            .sortedDescending()
+        check(menuReturnIndices.isNotEmpty()) { "No return-void found in Lvr1;->I6" }
+        for (retIdx in menuReturnIndices) {
+            fillMenuMatch.method.addInstructions(
+                retIdx,
+                """
+                    move-object/from16 v0, p0
+                    move-object/from16 v1, p1
+                    move-object/from16 v2, p2
+                    move-object/from16 v3, p3
+                    move-object/from16 v4, p4
+                    invoke-static {v0, v1, v2, v3, v4}, LVibeGramEditHistory;->addMessageMenuOption(Ljava/lang/Object;Ljava/lang/Object;Ljava/util/ArrayList;Ljava/util/ArrayList;Ljava/util/ArrayList;)V
+                """
+            )
+        }
+
+        val processOptionMatch = processSelectedOptionFingerprint.matchAll(1..1).single()
+        processOptionMatch.method.addInstructions(
+            0,
+            """
+                move-object/from16 v0, p0
+                move/from16 v1, p1
+                invoke-static {v0, v1}, LVibeGramEditHistory;->handleSelectedOption(Ljava/lang/Object;I)Z
+                move-result v0
+                if-eqz v0, :vg_eh_default_option
+                return-void
+                :vg_eh_default_option
+            """
+        )
     }
 }
 
@@ -124,6 +161,45 @@ private val editMeasureTimeFingerprint = Fingerprint(
             method.name == "X2" &&
             method.parameterTypes.size == 1 &&
             method.parameterTypes[0].toString() == "Ls07;" &&
+            method.returnType == "V"
+    }
+)
+
+private val fillMessageMenuFingerprint = Fingerprint(
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IGET_OBJECT,
+            definingClass = "Ls07;",
+            name = "k",
+            type = "Lorg/telegram/tgnet/TLRPC\$Message;"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lvr1;" &&
+            method.name == "I6" &&
+            method.parameterTypes.size == 4 &&
+            method.parameterTypes[0].toString() == "Ls07;" &&
+            method.parameterTypes[1].toString() == "Ljava/util/ArrayList;" &&
+            method.parameterTypes[2].toString() == "Ljava/util/ArrayList;" &&
+            method.parameterTypes[3].toString() == "Ljava/util/ArrayList;" &&
+            method.returnType == "V"
+    }
+)
+
+private val processSelectedOptionFingerprint = Fingerprint(
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IGET_OBJECT,
+            definingClass = "Lvr1;",
+            name = "v5",
+            type = "Ls07;"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lvr1;" &&
+            method.name == "Ta" &&
+            method.parameterTypes.size == 1 &&
+            method.parameterTypes[0].toString() == "I" &&
             method.returnType == "V"
     }
 )

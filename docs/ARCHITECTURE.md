@@ -13,7 +13,7 @@
   - `chats/UnlockContentRestrictionsPatch.kt` — снятие `noforwards` (`Lx87.E2`, `Lx87.m2`, `Lx87.Q2`) и точечный обход `FLAG_SECURE` для защищённых чатов/каналов/медиа (`Lci1.run`, `Lzl8.run`, `Lab1.run`, `Luyb.J0`) с сохранением `FLAG_SECURE` на экране код-пароля (`LaunchActivity.c1` / `Lcx5`) и в секретных чатах (`EncryptedChat != null`);
   - `chats/HideStoriesPatch.kt` — скрытие панели и колец историй (`Lp1b.H/I/J/K`);
   - `chats/AntiDeletePatch.kt` — сохранение удалённых сообщений в обычных чатах и каналах (`Lx87.Y3`, `Lnb7.R0` с пропуском `mid <= 0` для секретных чатов) и нативный значок `🗑` в `Lf92.X2` (`T9`/`P9`/`Q9`, `Lhjb.T2`);
-  - `chats/EditHistoryPatch.kt` — сохранение локальных версий текста сообщений при новых/изменённых обновлениях (`Lx87.Y3`) и отображении (`Lf92.X2`), нативный значок `✎` и просмотр версий через `VibeGramDialogs`;
+  - `chats/EditHistoryPatch.kt` — сохранение локальных версий текста сообщений при новых/изменённых обновлениях (`Lx87.Y3`) и отображении (`Lf92.X2`), нативный значок `✎`, пункт «История изменений» в контекстном меню сообщения (`Lvr1.I6` / `Lvr1.Ta`) и просмотр версий через `VibeGramDialogs`;
   - `auth/CustomApiCredentialsPatch.kt` — локальные опции `api_id` / `api_hash` при патчинге (`default = false`);
   - `buildcheck/BuildCheckPatch.kt` — диагностический no-op патч (`default = false`).
 - `extensions/extension/` — Java-расширение (`extensions/extension.mpe`):
