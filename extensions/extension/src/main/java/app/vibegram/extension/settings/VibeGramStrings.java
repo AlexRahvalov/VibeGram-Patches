@@ -34,7 +34,8 @@ public final class VibeGramStrings {
         if (provider != null) {
             try {
                 code = provider.getTelegramLangCode();
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                VibeGramLog.warn("strings.tgLang", t);
                 code = null;
             }
         }
@@ -44,7 +45,8 @@ public final class VibeGramStrings {
                 if (def != null) {
                     code = def.getLanguage();
                 }
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                VibeGramLog.warn("strings.defaultLocale", t);
                 code = null;
             }
         }

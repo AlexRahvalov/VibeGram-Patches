@@ -32,6 +32,14 @@ public final class VibeGramSettingsRegistry {
             CATEGORY_APPEARANCE
     };
 
+    private static final String[] PREFERRED_PRIVACY_SECTION_ORDER = new String[] {
+            "vibegram_privacy_master",
+            "vibegram_privacy_filters",
+            "vibegram_privacy_indicator",
+            "vibegram_privacy_deferred",
+            "vibegram_privacy_status"
+    };
+
     // Verified in resources.arsc of Telegram Android 13.4.6 (build 74211): drawable/settings_features.
     private static final int ICON_SETTINGS_FEATURES = 0x7f0807da;
     private static final int ICON_SETTINGS_CHAT = 0x7f0807d6;
@@ -290,7 +298,8 @@ public final class VibeGramSettingsRegistry {
         for (int i = 0; i < snapshot.size(); i++) {
             try {
                 snapshot.get(i).onReset(context);
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                VibeGramLog.warn("registry.onReset", t);
             }
         }
     }
@@ -590,8 +599,19 @@ public final class VibeGramSettingsRegistry {
 
         VibeGramSettingsCategory toImmutable() {
             List<VibeGramSettingsSection> list = new ArrayList<VibeGramSettingsSection>();
+            Set<String> added = new LinkedHashSet<String>();
+            if (CATEGORY_PRIVACY.equals(id)) {
+                for (int i = 0; i < PREFERRED_PRIVACY_SECTION_ORDER.length; i++) {
+                    String preferredId = PREFERRED_PRIVACY_SECTION_ORDER[i];
+                    MutableSection section = sections.get(preferredId);
+                    if (section != null && !section.items.isEmpty()) {
+                        list.add(section.toImmutable());
+                        added.add(preferredId);
+                    }
+                }
+            }
             for (MutableSection section : sections.values()) {
-                if (!section.items.isEmpty()) {
+                if (!added.contains(section.id) && !section.items.isEmpty()) {
                     list.add(section.toImmutable());
                 }
             }

@@ -15,6 +15,8 @@
 -keep class VibeGramAmoledTheme$* { *; }
 -keep class VibeGramGhostMode { *; }
 -keep class VibeGramGhostMode$* { *; }
+-keep class VibeGramGhostBadge { *; }
+-keep class VibeGramGhostBadge$* { *; }
 -keep class VibeGramSponsoredMessages { *; }
 -keep class VibeGramSponsoredMessages$* { *; }
 -keep class VibeGramContentRestrictions { *; }

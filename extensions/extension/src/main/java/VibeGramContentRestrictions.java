@@ -15,7 +15,7 @@ public final class VibeGramContentRestrictions implements
     public static final String KEY_COPY_FORWARD = "unlock_copy_forward";
     public static final String KEY_SCREENSHOTS = "unlock_screenshots";
 
-    private static final boolean DEFAULT_ENABLED = true;
+    private static final boolean DEFAULT_ENABLED = false;
 
     private static final VibeGramContentRestrictions INSTANCE = new VibeGramContentRestrictions();
 
@@ -72,8 +72,8 @@ public final class VibeGramContentRestrictions implements
                 "vibegram_chats_restrictions",
                 VibeGramStrings.text("Ограничения контента", "Content restrictions"),
                 VibeGramStrings.text(
-                        "Снимает запрет на копирование текста, сохранение медиа и создание скриншотов в защищённых чатах и каналах.",
-                        "Removes copy, media saving, forwarding, and screenshot restrictions in protected chats and channels."
+                        "Снимает запрет на копирование, сохранение медиа и скриншоты в защищённых чатах и каналах. Экран код-пароля и секретные чаты остаются защищёнными.",
+                        "Removes copy, media saving, forwarding, and screenshot restrictions in protected chats and channels. Passcode lock screen and Secret Chats stay protected."
                 ),
                 VibeGramSettingItem.toggle(
                         KEY_SCREENSHOTS,
