@@ -3,6 +3,7 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
+import android.os.Process;
 import app.vibegram.extension.settings.VibeGramLog;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -36,7 +37,7 @@ final class VibeGramAntiDeleteStore {
     }
 
     static synchronized void init(Context context) {
-        if (context == null) {
+        if (context == null || Process.isIsolated()) {
             return;
         }
         if (dbHelper == null) {
@@ -154,6 +155,9 @@ final class VibeGramAntiDeleteStore {
 
     static void clearAll(Context context) {
         CACHE.clear();
+        if (Process.isIsolated()) {
+            return;
+        }
         if (dbHelper == null && context != null) {
             init(context);
         }
