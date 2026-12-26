@@ -1,37 +1,38 @@
 # Архитектура системы патчей VibeGram
 
-**Состояние:** полноценная модульная система патчей для Telegram Android `org.telegram.messenger` `13.4.6 (74211)` реализована и подтверждена на устройстве; актуальная таблица статусов — в [CONTEXT.md](./CONTEXT.md).
+Техническая карта модулей, точек перехвата (`13.4.6`, build `74211`) и релизного конвейера. Актуальные статусы проверок фиксируются в [CONTEXT.md](./CONTEXT.md).
 
 ## Структура репозитория
 
-- `patches/` — Kotlin-определения патчей Morphe (`app.vibegram.patches.*`), упаковываемые в `patches-<version>.mpp`:
-  - `settings/VibeGramSettingsPatch.kt` — базовая интеграция в `SettingsActivity` (`Lh7a`) и упаковка `extensions/extension.mpe`;
-  - `theme/AmoledThemePatch.kt` — перехват цветовых ключей `Theme` (`Lhjb`) и карточек настроек (`Lz39`);
-  - `privacy/GhostModePatch.kt` — фильтр исходящих запросов в `ConnectionsManager.sendRequestInternal` и локальный статус профиля (`Ln76.d0`, `ProfileActivity.o4`);
-  - `chats/HideSponsoredMessagesPatch.kt` — отключение спонсируемых сообщений (`Lx87.J2`, `Lx87.N1`, `VideoAds.load`, `Lni7.F1`);
-  - `chats/UnlockContentRestrictionsPatch.kt` — снятие `noforwards` (`Lx87.E2`, `Lx87.m2`, `Lx87.Q2`) и `FLAG_SECURE` (`Lly3.a`, `Lfyc.c`, `Luyb.J0`);
+- `patches/` — Kotlin-определения патчей Morphe (`app.vibegram.patches.*`), собираемые в `patches-<version>.mpp`:
+  - `settings/VibeGramSettingsPatch.kt` — интеграция входа в `SettingsActivity` (`Lh7a`) и упаковка `extensions/extension.mpe`;
+  - `theme/AmoledThemePatch.kt` — перехват цветовых ключей `Theme` (`Lhjb`), карточек настроек (`Lz39`) и AMOLED-подложки чатов (`Lid7`, `Lhjb`);
+  - `privacy/GhostModePatch.kt` — фильтр исходящих запросов (`ConnectionsManager.sendRequestInternal`), отложенная отправка (`Lh4a.q0`, `Lvr1.za`), вывод реального времени последней активности (`Ln76.d0`, `ProfileActivity.o4` с динамическим поиском `R.string.Online` без зашитого ID) и мгновенное восстановление статуса «в сети» при отключении (`Lx87` `G2`/`H2`/`E2` + `TL_account.updateStatus(offline=false)`);
+  - `privacy/GhostModeIndicatorPatch.kt` — независимый патч живого индикатора `👻` в «Чатах» (`Lgf3.createView`/`onResume`/`y5`, `Lcc3.p`), «Контактах» (`ContactsActivity`), «Настройках» (`Lh7a.m0`/`onResume`) и собственном «Профиле» (`ProfileActivity.o4`/`onResume`, второй слот `Lnha.j`); зависит от `Ghost Mode`, чтобы поломка UI-хуков не затрагивала приватность;
+  - `chats/HideSponsoredMessagesPatch.kt` — отключение рекламы в каналах, видео и ленте (`Lx87.J2`, `Lx87.N1`, `VideoAds.load`, `Lni7.F1`);
+  - `chats/UnlockContentRestrictionsPatch.kt` — снятие `noforwards` (`Lx87.E2`, `Lx87.m2`, `Lx87.Q2`) и точечный обход `FLAG_SECURE` для защищённых чатов/каналов/медиа (`Lci1.run`, `Lzl8.run`, `Lab1.run`, `Luyb.J0`) с сохранением `FLAG_SECURE` на экране код-пароля (`LaunchActivity.c1` / `Lcx5`) и в секретных чатах (`EncryptedChat != null`);
   - `chats/HideStoriesPatch.kt` — скрытие панели и колец историй (`Lp1b.H/I/J/K`);
-  - `auth/CustomApiCredentialsPatch.kt` — опциональная подмена `api_id` / `api_hash` при патчинге (`default = false`);
+  - `auth/CustomApiCredentialsPatch.kt` — локальные опции `api_id` / `api_hash` при патчинге (`default = false`);
   - `buildcheck/BuildCheckPatch.kt` — диагностический no-op патч (`default = false`).
 - `extensions/extension/` — Java-расширение (`extensions/extension.mpe`):
-  - `app.vibegram.extension.settings.*` — декларативный многоуровневый реестр (`VibeGramSettingsRegistry`), модели категорий/секций/элементов (`TOGGLE`, `ACTION`, `INFO`), хранилище `SharedPreferences` с защитой изолированных процессов (`VibeGramSettingsStore`) и живой сброс настроек (`ResetListener`);
-  - корневой экран `VibeGramSettingsScreen` и экраны групп (`VibeGramPrivacyGroupScreen`, `VibeGramChatsGroupScreen`, `VibeGramAppearanceGroupScreen`, `VibeGramAboutGroupScreen`), наследующие `UniversalFragment` (`Ls4c` → `org.telegram.ui.ActionBar.e`);
-  - рантайм-контроллеры патчей (`VibeGramAmoledTheme`, `VibeGramGhostMode`, `VibeGramSponsoredMessages`, `VibeGramContentRestrictions`, `VibeGramHideStories`).
-- `stubs/telegram-api/` — `compileOnly`-заглушки классов Telegram `13.4.6 (74211)` (гарантированно исключаются из DEX расширения).
-- `extensions/proguard-rules.pro` — `-dontobfuscate` и явные `-keep` правила для всех точек входа расширения (исключают коллизии коротких имён с DEX Telegram).
-- `scripts/verify_mpp.py` — автоматическая проверка собранного `.mpp` (валидность ZIP и `META-INF/MANIFEST.MF`, совпадение версии, 0 утечек заглушек `Lorg/telegram/*` и обфусцированных классов, 0 коротких имён классов в `extension.mpe`, генерация `patches-list.json`).
+  - `app.vibegram.extension.settings.*` — реестр категорий и секций (`VibeGramSettingsRegistry`), динамическая локализация `EN/RU` (`VibeGramStrings`), хранилище `SharedPreferences` с пропуском изолированных процессов (`VibeGramSettingsStore`), безопасная диагностика без ПДн (`VibeGramDiagnostics`), логгер `VibeGramLog` (тег `VibeGram`, только точка отказа и имя класса исключения) и `VibeGramGhostBadgeDrawable`;
+  - экраны настроек (`VibeGramSettingsScreen`, `VibeGramPrivacyGroupScreen`, `VibeGramChatsGroupScreen`, `VibeGramAppearanceGroupScreen`, `VibeGramAboutGroupScreen`), наследующие `UniversalFragment` (`Ls4c` → `org.telegram.ui.ActionBar.e`);
+  - рантайм-контроллеры (`VibeGramLocale`, `VibeGramAmoledTheme`, `VibeGramGhostMode`, `VibeGramGhostBadge`, `VibeGramSponsoredMessages`, `VibeGramContentRestrictions`, `VibeGramHideStories`).
+- `stubs/telegram-api/` — `compileOnly`-заглушки Telegram `13.4.6 (74211)` (не попадают в DEX расширения).
+- `extensions/proguard-rules.pro` — `-dontobfuscate` и `-keep` для всех точек входа расширения.
+- `scripts/verify_mpp.py` — CI-проверка `.mpp` (манифест, версия, 0 утечек заглушек, 0 коллизий коротких имён классов, генерация `patches-list.json`).
 
 ## Навигация и контракты настроек
 
-1. **Уровень 1 (`VibeGramSettingsScreen`):** отображает категории в фиксированном порядке (`Приватность` → `Чаты` → `Оформление` → `О патче`) через нативные строки `Ld7a.i(...)` с иконками Telegram и динамическими подзаголовками.
-2. **Уровень 2 (`VibeGramSettingsGroupScreen`):** открывается через `presentFragment(...)` на стандартном стеке фрагментов Telegram (работают ActionBar, «Назад», свайп-назад и активная тема).
-3. **Модульность:** каждый функциональный патч зависит от `vibeGramSettingsPatch`, инициализируется в `ApplicationLoader.onCreate()` (`Lorg/telegram/messenger/a;`), регистрирует свой модуль, секции и `ResetListener` в `VibeGramSettingsRegistry`. Отключение патча при сборке APK автоматически убирает его элементы из меню без поломки остальных модулей.
+1. **Уровень 1 (`VibeGramSettingsScreen`):** категории в фиксированном порядке (`Приватность` → `Чаты` → `Оформление` → `О патче`) с динамическими подзаголовками и нативными иконками Telegram.
+2. **Уровень 2 (`VibeGramSettingsGroupScreen`):** переходы через `presentFragment(...)` на стандартном стеке Telegram; в «Приватности» закреплён детерминированный порядок секций (`Режим призрака` → `Что скрывать` → `Индикатор` → `Отложенная отправка` → `Состояние`).
+3. **Изоляция модулей:** каждый патч инициализируется в `ApplicationLoader.onCreate()` (`Lorg/telegram/messenger/a;`) и регистрирует свой модуль, секции и `ResetListener`. Отключение отдельного патча при патчинге автоматически убирает его элементы из UI без поломки остальных.
 
 ## Сборка, верификация и релизы (CI-only)
 
-- **`.github/workflows/build-mpp.yml`:** на каждый PR и push в `main` (кроме `docs/**` и релизных JSON/CHANGELOG) собирает `:patches:buildAndroid`, запускает `scripts/verify_mpp.py`, считает `SHA256SUMS` и загружает артефакт.
-- **`.github/workflows/release.yml`:** по `workflow_dispatch` валидирует SemVer (`X.Y.Z` для `stable`, `X.Y.Z-dev.N` для `dev`), собирает `.mpp` с `-Pversion=<version>` (версия автоматически попадает и в `META-INF/MANIFEST.MF`, и в `BuildConfig.VIBEGRAM_VERSION`), проверяет бандл через `verify_mpp.py`, публикует GitHub Release и обновляет `patches-bundle.json`, `patches-list.json` и `CHANGELOG.md` на целевой ветке (`main` или `dev`).
+- **`.github/workflows/build-mpp.yml`:** запускается на push/PR в `main` и `dev` (кроме `docs/**` и релизных JSON/CHANGELOG), использует `concurrency`, пиннинг actions по commit SHA, собирает `:patches:buildAndroid`, проверяет `.mpp` через `verify_mpp.py` и загружает артефакт с `SHA256SUMS`.
+- **`.github/workflows/release.yml`:** разделён на `build` (`contents: read`) и `publish` (`contents: write`), использует `concurrency` по каналу, запрещает произвольный `source_ref` (`dev` собирается только из `dev`, `stable` — только из `main`), создаёт GitHub Release в статусе draft, пушит `patches-bundle.json` / `patches-list.json` / `CHANGELOG.md`, снимает draft (или удаляет его при ошибке push) и после `stable` автоматически синхронизирует `main` в `dev`.
 
-## Upstream-контракт Morphe и лицензирование
+## Лицензия
 
-Проект использует публичный Morphe Patches Gradle Plugin (`software.morphe.patches` `2.3.1`, `morphe-patcher` `2.9.0`) без копирования кода сторонних проектов. Код репозитория распространяется по `GPL-3.0-only`; лицензия не распространяется автоматически на Telegram, Morphe и сторонние зависимости.
+Код репозитория распространяется по `GPL-3.0-only`; сторонние зависимости могут иметь собственные лицензии. Telegram, Morphe и их товарные знаки не входят в лицензию репозитория.
