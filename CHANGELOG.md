@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0 (2026-12-26)
+
+### Changed
+- Reorganized VibeGram settings into Ghost Mode, Content, Appearance, and About categories.
+- Removed redundant status sections and simplified About details.
+- Updated Content subtitle to list active features.
+
+### Added
+- Added deferred send delay picker (10s, 15s, 30s) visible only when deferred sending is enabled.
+- Added confirmation dialog before resetting VibeGram settings.
+
 ## 1.3.2 (2026-12-26)
 
 ### Fixed
