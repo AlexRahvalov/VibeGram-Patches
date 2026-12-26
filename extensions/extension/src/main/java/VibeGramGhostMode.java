@@ -18,7 +18,8 @@ import org.telegram.ui.ActionBar.e;
  */
 public final class VibeGramGhostMode implements
         VibeGramSettingItem.ValueProvider,
-        VibeGramSettingsCategory.ScreenFactory {
+        VibeGramSettingsCategory.ScreenFactory,
+        VibeGramSettingsRegistry.ResetListener {
     public static final String KEY_MASTER = "ghost_mode_enabled";
     public static final String KEY_HIDE_READ = "ghost_hide_read";
     public static final String KEY_HIDE_TYPING = "ghost_hide_typing";
@@ -77,6 +78,9 @@ public final class VibeGramGhostMode implements
                 DEFAULT_SUB_OPTION
         );
         hideOnline = VibeGramSettingsStore.getBoolean(context, KEY_HIDE_ONLINE, DEFAULT_SUB_OPTION);
+
+        VibeGramSettingsRegistry.registerPatchModule("ghost_mode");
+        VibeGramSettingsRegistry.registerResetListener(INSTANCE);
 
         VibeGramSettingsRegistry.registerCategory(
                 VibeGramSettingsRegistry.CATEGORY_PRIVACY,
@@ -225,6 +229,15 @@ public final class VibeGramGhostMode implements
     @Override
     public e createScreen(String categoryId) {
         return new VibeGramPrivacyGroupScreen();
+    }
+
+    @Override
+    public void onReset(Context context) {
+        masterEnabled = DEFAULT_MASTER;
+        hideRead = DEFAULT_SUB_OPTION;
+        hideTyping = DEFAULT_SUB_OPTION;
+        hideStoryViews = DEFAULT_SUB_OPTION;
+        hideOnline = DEFAULT_SUB_OPTION;
     }
 
     @Override

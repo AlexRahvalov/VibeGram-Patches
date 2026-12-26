@@ -18,7 +18,8 @@ import org.telegram.ui.ActionBar.e;
 public final class VibeGramAmoledTheme implements
         VibeGramSettingItem.OnToggleListener,
         VibeGramSettingItem.ValueProvider,
-        VibeGramSettingsCategory.ScreenFactory {
+        VibeGramSettingsCategory.ScreenFactory,
+        VibeGramSettingsRegistry.ResetListener {
     public static final String PREF_KEY = "amoled_theme";
     private static final boolean DEFAULT_ENABLED = true;
 
@@ -61,6 +62,8 @@ public final class VibeGramAmoledTheme implements
         initialized = true;
         enabled = VibeGramSettingsStore.getBoolean(context, PREF_KEY, DEFAULT_ENABLED);
 
+        VibeGramSettingsRegistry.registerPatchModule("amoled_theme");
+        VibeGramSettingsRegistry.registerResetListener(INSTANCE);
         VibeGramSettingsRegistry.setThemeModeProvider(INSTANCE);
         VibeGramSettingsRegistry.registerCategory(
                 VibeGramSettingsRegistry.CATEGORY_APPEARANCE,
@@ -129,6 +132,12 @@ public final class VibeGramAmoledTheme implements
     @Override
     public void onToggle(Context context, boolean newValue) {
         enabled = newValue;
+        applyThemeLive();
+    }
+
+    @Override
+    public void onReset(Context context) {
+        enabled = DEFAULT_ENABLED;
         applyThemeLive();
     }
 

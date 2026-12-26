@@ -148,6 +148,7 @@ public class VibeGramSettingsGroupScreen extends s4c implements Runnable {
         Context context = resolveContext();
         VibeGramSettingItem.Type type = setting.getType();
         if (type == VibeGramSettingItem.Type.TOGGLE) {
+            VibeGramSettingsRegistry.clearResetFeedback();
             boolean newValue = VibeGramSettingsStore.toggleBoolean(
                     context,
                     setting.getKey(),
