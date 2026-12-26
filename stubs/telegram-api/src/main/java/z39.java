@@ -3,6 +3,8 @@
  * verified in Telegram Android 13.4.6 (build 74211).
  */
 public class z39 {
+    public final djb o2 = null;
+
     public final void y1() {
     }
 

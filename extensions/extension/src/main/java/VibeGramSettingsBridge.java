@@ -1,11 +1,13 @@
 import android.content.Context;
 import android.content.res.Resources;
+import app.vibegram.extension.settings.VibeGramSettingsCategory;
+import app.vibegram.extension.settings.VibeGramSettingsRegistry;
 import java.util.ArrayList;
 import org.telegram.ui.ActionBar.e;
 
 /**
  * Bridge kept in the unnamed package so smali hooks in Telegram's SettingsActivity (Lh7a)
- * can append a native Settings row via Ld7a.i(...) and open VibeGramSettingsScreen.
+ * can append a native Settings row via Ld7a.i(...) and open the root VibeGramSettingsScreen.
  */
 public final class VibeGramSettingsBridge {
     private static final int ENTRY_ID = 0x56470001;
@@ -17,6 +19,17 @@ public final class VibeGramSettingsBridge {
 
     // Verified in resources.arsc of Telegram Android 13.4.6 (build 74211): drawable/settings_features.
     private static final int FALLBACK_ICON_RES = 0x7f0807da;
+
+    static {
+        VibeGramSettingsRegistry.setAboutScreenFactory(
+                new VibeGramSettingsCategory.ScreenFactory() {
+                    @Override
+                    public e createScreen(String categoryId) {
+                        return new VibeGramAboutGroupScreen();
+                    }
+                }
+        );
+    }
 
     private VibeGramSettingsBridge() {
     }

@@ -14,7 +14,9 @@ patches {
     }
 }
 
-// Use a non-release CI suffix without assigning or changing the project version.
-tasks.named<Jar>("jar") {
-    archiveVersion.set("ci")
+// Keep a non-release CI suffix only when no project version is assigned.
+if (version.toString() == "unspecified") {
+    tasks.named<Jar>("jar") {
+        archiveVersion.set("ci")
+    }
 }

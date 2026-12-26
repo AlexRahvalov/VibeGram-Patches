@@ -86,17 +86,25 @@ public final class VibeGramSettingItem {
     }
 
     public static VibeGramSettingItem info(String key, String title, final String value) {
+        return info(key, title, new ValueProvider() {
+            @Override
+            public CharSequence getValue(Context context) {
+                return value;
+            }
+        });
+    }
+
+    public static VibeGramSettingItem info(
+            String key,
+            String title,
+            ValueProvider valueProvider
+    ) {
         return new VibeGramSettingItem(
                 Type.INFO,
                 key,
                 title,
                 false,
-                new ValueProvider() {
-                    @Override
-                    public CharSequence getValue(Context context) {
-                        return value;
-                    }
-                },
+                valueProvider,
                 null,
                 null
         );
