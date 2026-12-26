@@ -105,13 +105,13 @@ public final class VibeGramDiagnostics {
         sb.append("amoled_theme: ").append(onOff(amoled)).append('\n');
 
         boolean ghostMaster = VibeGramSettingsStore.getBoolean(context, "ghost_mode_enabled", false);
-        boolean ghostRead = VibeGramSettingsStore.getBoolean(context, "ghost_hide_read", true);
-        boolean ghostTyping = VibeGramSettingsStore.getBoolean(context, "ghost_hide_typing", true);
-        boolean ghostStories = VibeGramSettingsStore.getBoolean(context, "ghost_hide_story_views", true);
-        boolean ghostOnline = VibeGramSettingsStore.getBoolean(context, "ghost_hide_online", true);
-        boolean ghostLocal = VibeGramSettingsStore.getBoolean(context, "ghost_hide_local_online", true);
+        boolean ghostRead = VibeGramSettingsStore.getBoolean(context, "ghost_hide_read", false);
+        boolean ghostTyping = VibeGramSettingsStore.getBoolean(context, "ghost_hide_typing", false);
+        boolean ghostStories = VibeGramSettingsStore.getBoolean(context, "ghost_hide_story_views", false);
+        boolean ghostOnline = VibeGramSettingsStore.getBoolean(context, "ghost_hide_online", false);
+        boolean ghostLocal = VibeGramSettingsStore.getBoolean(context, "ghost_hide_local_online", false);
         boolean ghostBadge = VibeGramSettingsStore.getBoolean(context, "ghost_show_badge", true);
-        boolean ghostDeferred = VibeGramSettingsStore.getBoolean(context, "ghost_deferred_send", true);
+        boolean ghostDeferred = VibeGramSettingsStore.getBoolean(context, "ghost_deferred_send", false);
         int ghostDelay = VibeGramSettingsStore.getInt(context, "ghost_deferred_delay_sec", 15);
         sb.append("ghost_mode: ").append(onOff(ghostMaster))
                 .append(" (read=").append(onOff(ghostRead))
