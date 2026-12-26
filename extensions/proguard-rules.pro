@@ -1,3 +1,7 @@
-# Keep the About screen entry point and its empty settings registry in the extension DEX.
--keep class app.vibegram.extension.about.** { *; }
--keep class VibeGramAboutEntry { *; }
+# Never obfuscate extension classes into short top-level names (e.g. La;) that collide with Telegram's DEX.
+-dontobfuscate
+
+# Keep the VibeGram Settings bridge, native UniversalFragment screen, and extensible settings API.
+-keep class VibeGramSettingsBridge { *; }
+-keep class VibeGramSettingsScreen { *; }
+-keep class app.vibegram.extension.settings.** { *; }
