@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0-dev.2 (2026-12-26)
+
+- Fix ART VerifyError in Settings and update Chats DialogStoriesCell header for Telegram 👻 indicator.
+
 ## 1.3.0-dev.1 (2026-12-26)
 
 - Show a 👻 indicator when Ghost Mode is enabled in Chats (Telegram 👻), Contacts (Contacts 👻), Settings, and self Profile without replacing the user's custom emoji status.
