@@ -89,6 +89,19 @@ val ghostModePatch = patch(
             """
         )
 
+        val openScheduledMatch = openScheduledMessagesFingerprint.matchAll(1..1).single()
+        // ChatActivity.openScheduledMessages (Lvr1.za(IZ)V) has regs=8, ins=3 (v0..v4 locals).
+        openScheduledMatch.method.addInstructions(
+            0,
+            """
+                invoke-static {}, LVibeGramGhostMode;->shouldSuppressOpenScheduled()Z
+                move-result v0
+                if-eqz v0, :vg_ghost_open_scheduled
+                return-void
+                :vg_ghost_open_scheduled
+            """
+        )
+
         val profileMatch = profileUpdateDataFingerprint.matchAll(1..1).single()
         val instructions = profileMatch.method.implementation!!.instructions
         val onlineRegs = mutableSetOf<Int>()
@@ -214,6 +227,21 @@ private val sendMessageParamsFingerprint = Fingerprint(
             method.name == "q0" &&
             method.parameterTypes.size == 1 &&
             method.parameterTypes[0].toString() == "Lf4a;" &&
+            method.returnType == "V"
+    }
+)
+
+private val openScheduledMessagesFingerprint = Fingerprint(
+    filters = listOf(
+        string("chatMode"),
+        string("converting_toast")
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lvr1;" &&
+            method.name == "za" &&
+            method.parameterTypes.size == 2 &&
+            method.parameterTypes[0].toString() == "I" &&
+            method.parameterTypes[1].toString() == "Z" &&
             method.returnType == "V"
     }
 )

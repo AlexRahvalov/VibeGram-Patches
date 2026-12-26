@@ -1,4 +1,5 @@
 import android.content.Context;
+import android.os.SystemClock;
 import app.vibegram.extension.settings.VibeGramSettingItem;
 import app.vibegram.extension.settings.VibeGramSettingsCategory;
 import app.vibegram.extension.settings.VibeGramSettingsRegistry;
@@ -38,6 +39,7 @@ public final class VibeGramGhostMode implements
     private static final boolean DEFAULT_SUB_OPTION = true;
     private static final int DEFAULT_DELAY_SEC = 15;
     private static final int[] DELAY_OPTIONS_SEC = new int[] { 10, 15, 30 };
+    private static final long SUPPRESS_OPEN_SCHEDULED_WINDOW_MS = 1800L;
     private static final int MAX_ACCOUNTS = 4;
 
     // Bitmasks verified in Ljb3.B(J)Z and Ljb3.C(J)Z for Telegram 13.4.6 (build 74211).
@@ -77,6 +79,7 @@ public final class VibeGramGhostMode implements
     private static volatile boolean hideLocalOnline = DEFAULT_SUB_OPTION;
     private static volatile boolean deferredSend = DEFAULT_SUB_OPTION;
     private static volatile int deferredDelaySec = DEFAULT_DELAY_SEC;
+    private static volatile long lastDeferredSendElapsedMs = 0L;
 
     private VibeGramGhostMode() {
     }
@@ -383,8 +386,31 @@ public final class VibeGramGhostMode implements
                 now = (int) (System.currentTimeMillis() / 1000L);
             }
             params.A = now + normalizeDelaySec(deferredDelaySec);
+            lastDeferredSendElapsedMs = SystemClock.elapsedRealtime();
         } catch (Throwable ignored) {
         }
+    }
+
+    /**
+     * Prevents ChatActivity.openScheduledMessages (Lvr1.za(IZ)V) from hijacking the active chat
+     * right after an automatic Ghost Mode deferred send, while preserving manual taps on the
+     * scheduled messages icon.
+     */
+    public static boolean shouldSuppressOpenScheduled() {
+        if (!masterEnabled || !deferredSend) {
+            lastDeferredSendElapsedMs = 0L;
+            return false;
+        }
+        long ts = lastDeferredSendElapsedMs;
+        if (ts <= 0L) {
+            return false;
+        }
+        long elapsed = SystemClock.elapsedRealtime() - ts;
+        if (elapsed >= 0L && elapsed < SUPPRESS_OPEN_SCHEDULED_WINDOW_MS) {
+            return true;
+        }
+        lastDeferredSendElapsedMs = 0L;
+        return false;
     }
 
     /**
@@ -466,6 +492,7 @@ public final class VibeGramGhostMode implements
         hideLocalOnline = DEFAULT_SUB_OPTION;
         deferredSend = DEFAULT_SUB_OPTION;
         deferredDelaySec = DEFAULT_DELAY_SEC;
+        lastDeferredSendElapsedMs = 0L;
     }
 
     @Override
