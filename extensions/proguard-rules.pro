@@ -16,4 +16,6 @@
 -keep class VibeGramGhostMode$* { *; }
 -keep class VibeGramSponsoredMessages { *; }
 -keep class VibeGramSponsoredMessages$* { *; }
+-keep class VibeGramContentRestrictions { *; }
+-keep class VibeGramContentRestrictions$* { *; }
 -keep class app.vibegram.extension.settings.** { *; }
