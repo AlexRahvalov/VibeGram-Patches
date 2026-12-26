@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0-dev.1 (2026-12-26)
+
+### Added
+- Added Anti-Delete patch (off by default) to keep deleted messages in non-secret chats and channels and mark them with a trash icon.
+- Added clear deleted log action with confirmation dialog under VibeGram Settings -> Content.
+
 ## 1.4.0 (2026-12-26)
 
 ### Changed

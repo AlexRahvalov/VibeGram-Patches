@@ -1,8 +1,8 @@
 {
   "bundle_name": "VibeGram Patches",
-  "version": "1.4.0",
-  "generated_at": "2026-12-26T20:11:14Z",
-  "sha256": "65ff340227935d435e3105bd88497f5f245f32fc7a03df50f6b843b76e9ecdb3",
+  "version": "1.5.0-dev.1",
+  "generated_at": "2026-12-26T20:26:06Z",
+  "sha256": "31f051d92452b9b61d55342f7820d52d8dbfb452df38c3c1f808d5260fbd8473",
   "target": {
     "package": "org.telegram.messenger",
     "version": "13.4.6",
@@ -11,6 +11,7 @@
   "patch_modules": [
     "app.vibegram.patches.auth.CustomApiCredentialsPatchKt",
     "app.vibegram.patches.buildcheck.BuildCheckPatchKt",
+    "app.vibegram.patches.chats.AntiDeletePatchKt",
     "app.vibegram.patches.chats.HideSponsoredMessagesPatchKt",
     "app.vibegram.patches.chats.HideStoriesPatchKt",
     "app.vibegram.patches.chats.UnlockContentRestrictionsPatchKt",
@@ -19,5 +20,5 @@
     "app.vibegram.patches.settings.VibeGramSettingsPatchKt",
     "app.vibegram.patches.theme.AmoledThemePatchKt"
   ],
-  "extension_class_count": 83
+  "extension_class_count": 91
 }
