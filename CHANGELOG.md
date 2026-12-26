@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0-dev.3 (2026-12-26)
+
+### Fixed
+- Override ProfileActivity self-profile Online lookup so local Profile displays Ghost Mode status when active.
+
 ## 0.2.0-dev.2 (2026-12-26)
 
 ### Changed
