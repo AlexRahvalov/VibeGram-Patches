@@ -290,7 +290,8 @@ public final class VibeGramSettingsRegistry {
         for (int i = 0; i < snapshot.size(); i++) {
             try {
                 snapshot.get(i).onReset(context);
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                VibeGramLog.warn("registry.onReset", t);
             }
         }
     }
