@@ -1,21 +1,17 @@
 # Changelog
 
-## 1.3.1-dev.3 (2026-12-26)
+## 1.3.1 (2026-12-26)
 
-- Fix Ghost Mode disable leaving account offline: immediately reset MessagesController status state and push online status when Ghost Mode or Hide Online is turned off.
+### Fixed
+- Restore normal online status immediately when Ghost Mode or Hide Online is turned off by resetting MessagesController status state and pushing online status (#35).
+- Scope FLAG_SECURE screenshot bypass so Telegram's Passcode lock screen and Secret Chats stay protected, and remove invalid status bar hook.
+- Keep Ghost Mode master switch first in Privacy settings and refresh Chats 👻 header after cold start and network reconnects.
+- Skip SharedPreferences access in isolated child processes to avoid spurious log warnings.
 
-## 1.3.1-dev.2 (2026-12-26)
-
-- Keep Ghost Mode master section first in Privacy settings.
-- Skip SharedPreferences access in isolated child processes to avoid spurious warnings.
-- Refresh Chats 👻 header automatically after cold start and network reconnects.
-
-## 1.3.1-dev.1 (2026-12-26)
-
-- Split Ghost Mode 👻 indicator into an independent Ghost Mode Indicator patch.
-- Scope FLAG_SECURE bypass so Passcode lock screen and Secret Chats stay protected, and remove invalid status-bar hook.
-- Default Unlock Content Restrictions toggles to off and add privacy-safe VibeGramLog error logging.
-- Resolve R.string.Online and R.string.Contacts dynamically without hardcoded resource IDs.
+### Changed
+- Split Ghost Mode 👻 header and profile indicator into an independent Ghost Mode Indicator patch.
+- Default Unlock Content Restrictions toggles to off for safer defaults.
+- Add privacy-safe VibeGramLog warning logger across extension error handlers and resolve R.string.Online and R.string.Contacts dynamically.
 
 ## 1.3.0 (2026-12-26)
 
