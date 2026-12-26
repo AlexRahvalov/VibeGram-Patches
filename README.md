@@ -7,8 +7,8 @@ An independently developed, modular Morphe patch suite for Telegram Android (`or
 | Patch | Default | Summary |
 |---|---|---|
 | **VibeGram Settings** | On | Native multi-level settings hub (*Privacy*, *Chats*, *Appearance*, *About*) integrated into Telegram Settings with live version display, module counter, and live settings reset. |
-| **AMOLED Theme** | On | True-black (`#000000`) AMOLED palette with elevated OLED cards (`#0E0E0E`) across Telegram and VibeGram Settings whenever a dark Telegram theme is active, with a live toggle. |
-| **Ghost Mode** | On *(toggle off)* | Blocks outgoing read receipts, typing status, story views, and online status, pushes immediate `offline=true` on enable, and optionally overrides the local self-profile status label. |
+| **AMOLED Theme** | On | True-black (`#000000`) AMOLED palette with elevated OLED cards (`#0E0E0E`) and pure-black chat wallpaper (`#000000`) with a subtle neutral doodle pattern across Telegram and VibeGram Settings whenever a dark Telegram theme is active. |
+| **Ghost Mode** | On *(toggle off)* | Blocks outgoing read receipts, typing status, story views, and online status, pushes immediate `offline=true` on enable, overrides the local self-profile status label, and optionally sends outgoing messages via deferred scheduling (`10 / 15 / 30s`) without leaving the active chat. |
 | **Hide Sponsored Messages** | On | Hides channel sponsored messages, video ads, and feed ads with a live toggle under *VibeGram Settings → Чаты*. |
 | **Unlock Content Restrictions** | On | Bypasses chat/peer `noforwards` copy/save limits and `FLAG_SECURE` screenshot locks with separate live toggles under *VibeGram Settings → Чаты*. |
 | **Hide Stories** | On *(toggle off)* | Optionally hides the Stories shelf in Chats and avatar story rings under *VibeGram Settings → Чаты*. |
