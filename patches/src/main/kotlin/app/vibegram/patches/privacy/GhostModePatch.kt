@@ -66,12 +66,12 @@ val ghostModePatch = patch(
         )
 
         val formatStatusMatch = formatUserStatusFingerprint.matchAll(1..1).single()
-        // Ln76.d0(int, TLRPC$User, boolean[], boolean[]) has regs=17, ins=4 (p1=v14, p2=v15).
+        // Ln76.d0(int, TLRPC$User, boolean[], boolean[]) has regs=17, ins=4 (p0=v13, p1=v14, p2=v15).
         // Use invoke-static/range to remain safe regardless of register shifts.
         formatStatusMatch.method.addInstructions(
             0,
             """
-                invoke-static/range {p1 .. p2}, LVibeGramGhostMode;->getLocalSelfStatus(Lorg/telegram/tgnet/TLRPC${'$'}User;[Z)Ljava/lang/String;
+                invoke-static/range {p0 .. p2}, LVibeGramGhostMode;->getLocalSelfStatus(ILorg/telegram/tgnet/TLRPC${'$'}User;[Z)Ljava/lang/String;
                 move-result-object v0
                 if-eqz v0, :vg_ghost_default_status
                 return-object v0

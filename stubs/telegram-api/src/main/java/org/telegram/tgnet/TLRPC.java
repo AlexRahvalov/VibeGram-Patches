@@ -10,8 +10,13 @@ public final class TLRPC {
         public String text;
     }
 
+    public static class UserStatus extends TLObject {
+        public int expires;
+    }
+
     public static class User extends TLObject {
         public boolean self;
         public boolean bot;
+        public UserStatus status;
     }
 }
