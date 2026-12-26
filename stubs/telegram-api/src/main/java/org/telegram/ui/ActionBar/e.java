@@ -37,6 +37,9 @@ public abstract class e {
         return false;
     }
 
+    public void onResume() {
+    }
+
     public int getThemedColor(int key) {
         return 0;
     }

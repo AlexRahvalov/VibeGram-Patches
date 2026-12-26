@@ -1,26 +1,25 @@
 import android.content.Context;
+import android.content.res.Resources;
 import android.util.SparseArray;
 import android.view.View;
-import app.vibegram.extension.settings.VibeGramSettingItem;
+import app.vibegram.extension.settings.VibeGramSettingsCategory;
 import app.vibegram.extension.settings.VibeGramSettingsRegistry;
-import app.vibegram.extension.settings.VibeGramSettingsSection;
-import app.vibegram.extension.settings.VibeGramSettingsStore;
 import java.util.ArrayList;
 import java.util.List;
+import org.telegram.ui.ActionBar.e;
 
 /**
- * Native Telegram UniversalFragment (Ls4c) hosting the VibeGram Settings section.
+ * Level-1 root screen "Настройки VibeGram" extending Telegram's UniversalFragment (Ls4c).
  *
- * Kept in the unnamed package solely because Telegram's obfuscated UniversalFragment (s4c),
- * UniversalRecyclerView (ta/v4c/z39), UniversalAdapter (q4c), and UItem (h3c) reside in
- * the unnamed package in DEX. All UI components and colors come directly from Telegram's
- * native Settings renderer and active Theme/ResourcesProvider.
+ * Displays Telegram-style category rows (Ld7a.i with squircle icon, title, and live subtitle)
+ * rather than a flat list of switches. Clicking a category pushes its dedicated group screen
+ * onto Telegram's native fragment stack via presentFragment(...).
  */
-public final class VibeGramSettingsScreen extends s4c implements Runnable {
-    private static final int ITEM_ID_BASE = 1000;
+public final class VibeGramSettingsScreen extends s4c {
+    private static final int CATEGORY_ID_BASE = 1000;
 
-    private final SparseArray<VibeGramSettingItem> renderedItems =
-            new SparseArray<VibeGramSettingItem>();
+    private final SparseArray<VibeGramSettingsCategory> renderedCategories =
+            new SparseArray<VibeGramSettingsCategory>();
     private Context screenContext;
 
     public VibeGramSettingsScreen() {
@@ -64,60 +63,53 @@ public final class VibeGramSettingsScreen extends s4c implements Runnable {
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        refreshList();
+    }
+
+    @Override
     @SuppressWarnings("unchecked")
     public void Z(ArrayList items, q4c adapter) {
         if (items == null) {
             return;
         }
-        renderedItems.clear();
+        renderedCategories.clear();
         Context context = resolveContext();
-        int nextId = ITEM_ID_BASE;
+        List<VibeGramSettingsCategory> categories = VibeGramSettingsRegistry.getCategories();
 
-        List<VibeGramSettingsSection> sections = VibeGramSettingsRegistry.getDisplaySections();
-        for (int s = 0; s < sections.size(); s++) {
-            VibeGramSettingsSection section = sections.get(s);
-            String title = section.getTitle();
-            if (title != null && title.length() > 0) {
-                items.add(h3c.v(title));
-            }
+        items.add(h3c.v("Категории"));
 
-            List<VibeGramSettingItem> sectionItems = section.getItems();
-            for (int i = 0; i < sectionItems.size(); i++) {
-                VibeGramSettingItem item = sectionItems.get(i);
-                int rowId = nextId++;
-                renderedItems.put(rowId, item);
+        int nextId = CATEGORY_ID_BASE;
+        for (int i = 0; i < categories.size(); i++) {
+            VibeGramSettingsCategory category = categories.get(i);
+            int rowId = nextId++;
+            renderedCategories.put(rowId, category);
 
-                h3c row = buildRow(context, rowId, item);
-                if (row != null) {
-                    items.add(row);
-                }
-            }
-
-            String footer = section.getFooter();
-            items.add(h3c.D(footer != null && footer.length() > 0 ? footer : null));
-        }
-    }
-
-    private static h3c buildRow(Context context, int rowId, VibeGramSettingItem item) {
-        VibeGramSettingItem.Type type = item.getType();
-        if (type == VibeGramSettingItem.Type.TOGGLE) {
-            h3c checkRow = h3c.i(rowId, item.getTitle());
-            checkRow.e = VibeGramSettingsStore.getBoolean(
+            int iconRes = resolveDrawable(
                     context,
-                    item.getKey(),
-                    item.getDefaultBoolean()
+                    category.getIconName(),
+                    category.getFallbackIconRes()
             );
-            return checkRow;
-        }
-        if (type == VibeGramSettingItem.Type.ACTION) {
-            CharSequence value = item.getValue(context);
-            if (value != null && value.length() > 0) {
-                return h3c.f(item.getTitle(), value, rowId);
+            CharSequence subtitle = category.getSubtitle(context);
+            h3c row = d7a.i(
+                    rowId,
+                    category.getIconColorTop(),
+                    category.getIconColorBottom(),
+                    iconRes,
+                    category.getTitle(),
+                    subtitle != null ? subtitle : "",
+                    null
+            );
+            if (row != null) {
+                items.add(row);
             }
-            return h3c.e(rowId, item.getTitle());
         }
-        CharSequence infoValue = item.getValue(context);
-        return h3c.f(item.getTitle(), infoValue != null ? infoValue : "", rowId);
+
+        String footer = categories.size() <= 1
+                ? "Подключённые категории настроек патчей будут отображаться здесь."
+                : "Выберите категорию, чтобы открыть её разделы и параметры.";
+        items.add(h3c.D(footer));
     }
 
     @Override
@@ -125,39 +117,50 @@ public final class VibeGramSettingsScreen extends s4c implements Runnable {
         if (item == null) {
             return;
         }
-        VibeGramSettingItem setting = renderedItems.get(item.d);
-        if (setting == null) {
+        VibeGramSettingsCategory category = renderedCategories.get(item.d);
+        if (category == null) {
             return;
         }
-        Context context = resolveContext();
-        VibeGramSettingItem.Type type = setting.getType();
-        if (type == VibeGramSettingItem.Type.TOGGLE) {
-            boolean newValue = VibeGramSettingsStore.toggleBoolean(
-                    context,
-                    setting.getKey(),
-                    setting.getDefaultBoolean()
-            );
-            VibeGramSettingItem.OnToggleListener listener = setting.getToggleListener();
-            if (listener != null) {
-                listener.onToggle(context, newValue);
-            }
-            refreshList();
-        } else if (type == VibeGramSettingItem.Type.ACTION) {
-            VibeGramSettingItem.OnActionClickListener listener = setting.getActionClickListener();
-            if (listener != null) {
-                listener.onClick(context, this);
-            }
+        e screen = createGroupScreen(category);
+        if (screen != null) {
+            presentFragment(screen);
         }
-    }
-
-    @Override
-    public void run() {
-        refreshList();
     }
 
     @Override
     public boolean c0(h3c item, View view) {
         return false;
+    }
+
+    private static e createGroupScreen(VibeGramSettingsCategory category) {
+        VibeGramSettingsCategory.ScreenFactory factory = category.getScreenFactory();
+        if (factory != null) {
+            e created = factory.createScreen(category.getId());
+            if (created != null) {
+                return created;
+            }
+        }
+        String id = category.getId();
+        if (VibeGramSettingsRegistry.CATEGORY_ABOUT.equals(id)) {
+            return new VibeGramAboutGroupScreen();
+        }
+        if (VibeGramSettingsRegistry.CATEGORY_APPEARANCE.equals(id)) {
+            return new VibeGramAppearanceGroupScreen();
+        }
+        return new VibeGramSettingsGroupScreen(id, category.getTitle());
+    }
+
+    private static int resolveDrawable(Context context, String name, int fallbackRes) {
+        if (context != null && name != null && name.length() > 0) {
+            Resources resources = context.getResources();
+            if (resources != null) {
+                int id = resources.getIdentifier(name, "drawable", context.getPackageName());
+                if (id != 0) {
+                    return id;
+                }
+            }
+        }
+        return fallbackRes;
     }
 
     private Context resolveContext() {
@@ -169,7 +172,7 @@ public final class VibeGramSettingsScreen extends s4c implements Runnable {
         if (this.a != null) {
             q4c adapter = ((v4c) this.a).h3;
             if (adapter != null) {
-                adapter.O(true);
+                adapter.O(false);
             }
         }
     }
