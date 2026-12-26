@@ -1,18 +1,8 @@
 # Changelog
 
-<!--
-No release entries exist yet. Do not invent a version or date.
-Add an entry only as part of an explicitly authorized release.
-
-Required entry format:
-## X.Y.Z (YYYY-MM-DD)
+## 0.1.0-dev.1 (2026-12-26)
 
 ### Added
-- Short, simple English sentence.
-
-### Fixed
-- Short, simple English sentence.
-
-### Changed
-- Short, simple English sentence.
--->
+- Add VibeGram Settings section to Telegram 13.4.6 settings.
+- Match Telegram's native settings layout and active theme.
+- Add an extensible settings registry for future patches.
