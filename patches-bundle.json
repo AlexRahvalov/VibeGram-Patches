@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-26T12:41:04",
-  "description": "## 1.1.0-dev.1 (2026-12-26)\n\n### Added\n- Add automatic deferred scheduled send when Ghost Mode is enabled so outgoing messages do not expose online status.\n- Add native toggle and configurable delay (10s / 15s / 30s) under VibeGram Settings -> Privacy.",
-  "download_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/download/v1.1.0-dev.1/patches-1.1.0-dev.1.mpp",
+  "created_at": "2026-12-26T12:58:16",
+  "description": "## 1.1.0-dev.2 (2026-12-26)\n\n- Add optional deferred sending in Ghost Mode (10s / 15s / 30s delay) without leaving the active chat.",
+  "download_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/download/v1.1.0-dev.2/patches-1.1.0-dev.2.mpp",
   "signature_download_url": "",
-  "page_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/tag/v1.1.0-dev.1",
-  "version": "1.1.0-dev.1"
+  "page_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/tag/v1.1.0-dev.2",
+  "version": "1.1.0-dev.2"
 }
