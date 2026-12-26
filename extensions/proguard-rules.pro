@@ -25,4 +25,8 @@
 -keep class VibeGramContentRestrictions$* { *; }
 -keep class VibeGramHideStories { *; }
 -keep class VibeGramHideStories$* { *; }
+-keep class VibeGramAntiDelete { *; }
+-keep class VibeGramAntiDelete$* { *; }
+-keep class VibeGramAntiDeleteStore { *; }
+-keep class VibeGramAntiDeleteStore$* { *; }
 -keep class app.vibegram.extension.settings.** { *; }

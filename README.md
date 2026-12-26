@@ -17,6 +17,7 @@ An independently developed, modular Morphe patch suite for Telegram Android (`or
 | **Hide Sponsored Messages** | On | On | Hides channel sponsored messages, video ads, and feed ads with a live toggle under *VibeGram Settings → Content*. |
 | **Unlock Content Restrictions** | On | Off | Optionally removes `noforwards` copy/save limits and `FLAG_SECURE` screenshot locks in protected chats and channels while keeping Telegram's Passcode lock screen and Secret Chats protected. |
 | **Hide Stories** | On | Off | Optionally hides the Stories shelf in Chats and avatar story rings under *VibeGram Settings → Content*. |
+| **Anti-Delete** | On | Off | Optionally keeps deleted messages (yours and others') in non-secret chats and channels and marks them with a `🗑` indicator in the message bubble. |
 | **Custom API Credentials** | Off | — | Supplies custom `api_id` and `api_hash` locally as patcher options without embedding secrets in the bundle. |
 | **VibeGram Build Check** | Off | — | Metadata-only no-op patch used to verify `.mpp` packaging. |
 
