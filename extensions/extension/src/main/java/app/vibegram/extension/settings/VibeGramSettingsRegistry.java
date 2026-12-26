@@ -35,9 +35,14 @@ public final class VibeGramSettingsRegistry {
     private static final String[] PREFERRED_PRIVACY_SECTION_ORDER = new String[] {
             "vibegram_privacy_master",
             "vibegram_privacy_filters",
-            "vibegram_privacy_indicator",
             "vibegram_privacy_deferred",
             "vibegram_privacy_status"
+    };
+
+    private static final String[] PREFERRED_APPEARANCE_SECTION_ORDER = new String[] {
+            "vibegram_appearance_theme",
+            "vibegram_appearance_indicator",
+            "vibegram_appearance_state"
     };
 
     // Verified in resources.arsc of Telegram Android 13.4.6 (build 74211): drawable/settings_features.
@@ -47,6 +52,8 @@ public final class VibeGramSettingsRegistry {
     private static final int ABOUT_COLOR_BOTTOM = 0xFF4D5BF0;
     private static final int CHATS_COLOR_TOP = 0xFF38BDF8;
     private static final int CHATS_COLOR_BOTTOM = 0xFF2563EB;
+    private static final int APPEARANCE_COLOR_TOP = 0xFF8B5CF6;
+    private static final int APPEARANCE_COLOR_BOTTOM = 0xFF6D28D9;
 
     public interface ResetListener {
         void onReset(Context context);
@@ -61,6 +68,7 @@ public final class VibeGramSettingsRegistry {
     private static volatile VibeGramSettingItem.ValueProvider themeModeProvider;
     private static volatile VibeGramSettingsCategory.ScreenFactory aboutScreenFactory;
     private static volatile VibeGramSettingsCategory.ScreenFactory chatsScreenFactory;
+    private static volatile VibeGramSettingsCategory.ScreenFactory appearanceScreenFactory;
     private static volatile boolean resetFeedbackShown;
     private static volatile boolean diagnosticsCopiedShown;
     private static volatile boolean bugReportFallbackCopied;
@@ -337,6 +345,32 @@ public final class VibeGramSettingsRegistry {
         chatsScreenFactory = factory;
     }
 
+    public static void setAppearanceScreenFactory(VibeGramSettingsCategory.ScreenFactory factory) {
+        appearanceScreenFactory = factory;
+    }
+
+    /**
+     * Ensures the shared Level-1 "Appearance" category exists with consistent icon, color,
+     * screen factory, and dynamic theme-mode subtitle even when AMOLED Theme is not installed.
+     */
+    public static void ensureAppearanceCategory() {
+        registerCategory(
+                CATEGORY_APPEARANCE,
+                VibeGramStrings.text("Оформление", "Appearance"),
+                new VibeGramSettingItem.ValueProvider() {
+                    @Override
+                    public CharSequence getValue(Context context) {
+                        return getThemeModeLabel(context);
+                    }
+                },
+                "settings_chat",
+                ICON_SETTINGS_CHAT,
+                APPEARANCE_COLOR_TOP,
+                APPEARANCE_COLOR_BOTTOM,
+                appearanceScreenFactory
+        );
+    }
+
     /**
      * Ensures the shared Level-1 "Chats" category exists with consistent icon, color,
      * screen factory, and dynamic subtitle counting active toggles inside it.
@@ -600,9 +634,15 @@ public final class VibeGramSettingsRegistry {
         VibeGramSettingsCategory toImmutable() {
             List<VibeGramSettingsSection> list = new ArrayList<VibeGramSettingsSection>();
             Set<String> added = new LinkedHashSet<String>();
+            String[] preferredOrder = null;
             if (CATEGORY_PRIVACY.equals(id)) {
-                for (int i = 0; i < PREFERRED_PRIVACY_SECTION_ORDER.length; i++) {
-                    String preferredId = PREFERRED_PRIVACY_SECTION_ORDER[i];
+                preferredOrder = PREFERRED_PRIVACY_SECTION_ORDER;
+            } else if (CATEGORY_APPEARANCE.equals(id)) {
+                preferredOrder = PREFERRED_APPEARANCE_SECTION_ORDER;
+            }
+            if (preferredOrder != null) {
+                for (int i = 0; i < preferredOrder.length; i++) {
+                    String preferredId = preferredOrder[i];
                     MutableSection section = sections.get(preferredId);
                     if (section != null && !section.items.isEmpty()) {
                         list.add(section.toImmutable());

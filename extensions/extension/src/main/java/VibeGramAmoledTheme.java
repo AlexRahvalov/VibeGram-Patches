@@ -27,11 +27,6 @@ public final class VibeGramAmoledTheme implements
     public static final String PREF_KEY = "amoled_theme";
     private static final boolean DEFAULT_ENABLED = true;
 
-    // Verified in resources.arsc of Telegram Android 13.4.6 (build 74211): drawable/settings_chat.
-    private static final int ICON_SETTINGS_CHAT = 0x7f0807d6;
-    private static final int APPEARANCE_COLOR_TOP = 0xFF8B5CF6;
-    private static final int APPEARANCE_COLOR_BOTTOM = 0xFF6D28D9;
-
     private static final int PURE_BLACK = 0xFF000000;
     private static final int SECTION_CARD = 0xFF0E0E0E;
     private static final int ELEVATED_DARK = 0xFF0E0E0E;
@@ -80,16 +75,7 @@ public final class VibeGramAmoledTheme implements
         VibeGramSettingsRegistry.registerPatchModule("amoled_theme");
         VibeGramSettingsRegistry.registerResetListener(INSTANCE);
         VibeGramSettingsRegistry.setThemeModeProvider(INSTANCE);
-        VibeGramSettingsRegistry.registerCategory(
-                VibeGramSettingsRegistry.CATEGORY_APPEARANCE,
-                VibeGramStrings.text("Оформление", "Appearance"),
-                INSTANCE,
-                "settings_chat",
-                ICON_SETTINGS_CHAT,
-                APPEARANCE_COLOR_TOP,
-                APPEARANCE_COLOR_BOTTOM,
-                INSTANCE
-        );
+        VibeGramSettingsRegistry.ensureAppearanceCategory();
         VibeGramSettingsRegistry.registerSectionItem(
                 VibeGramSettingsRegistry.CATEGORY_APPEARANCE,
                 "vibegram_appearance_theme",
