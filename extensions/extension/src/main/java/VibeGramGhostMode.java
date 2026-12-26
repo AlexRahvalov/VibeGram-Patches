@@ -17,7 +17,9 @@ import org.telegram.ui.ActionBar.e;
  * Registers the Level-1 "Приватность" category (opening VibeGramPrivacyGroupScreen),
  * selectively blocks outgoing privacy-sensitive MTProto requests inside
  * ConnectionsManager.sendRequestInternal(TLObject, ...), pushes an immediate
- * offline status when enabled, and optionally updates the local self-profile label.
+ * offline status when enabled, overrides the local self-profile status label,
+ * and optionally defers outgoing messages via Telegram's native scheduleDate
+ * (SendMessagesHelper.sendMessage / Lh4a.q0(Lf4a)) so sending does not expose online status.
  */
 public final class VibeGramGhostMode implements
         VibeGramSettingItem.ValueProvider,
@@ -29,10 +31,17 @@ public final class VibeGramGhostMode implements
     public static final String KEY_HIDE_STORY_VIEWS = "ghost_hide_story_views";
     public static final String KEY_HIDE_ONLINE = "ghost_hide_online";
     public static final String KEY_HIDE_LOCAL_ONLINE = "ghost_hide_local_online";
+    public static final String KEY_DEFERRED_SEND = "ghost_deferred_send";
+    public static final String KEY_DEFERRED_DELAY_SEC = "ghost_deferred_delay_sec";
 
     private static final boolean DEFAULT_MASTER = false;
     private static final boolean DEFAULT_SUB_OPTION = true;
+    private static final int DEFAULT_DELAY_SEC = 15;
+    private static final int[] DELAY_OPTIONS_SEC = new int[] { 10, 15, 30 };
     private static final int MAX_ACCOUNTS = 4;
+
+    // Bitmasks verified in Ljb3.B(J)Z and Ljb3.C(J)Z for Telegram 13.4.6 (build 74211).
+    private static final long SPECIAL_POSITIVE_DIALOG_MASK = 0x6000000000000000L;
 
     // Verified in resources.arsc of Telegram Android 13.4.6 (build 74211): drawable/settings_privacy.
     private static final int ICON_SETTINGS_PRIVACY = 0x7f0807e4;
@@ -66,6 +75,8 @@ public final class VibeGramGhostMode implements
     private static volatile boolean hideStoryViews = DEFAULT_SUB_OPTION;
     private static volatile boolean hideOnline = DEFAULT_SUB_OPTION;
     private static volatile boolean hideLocalOnline = DEFAULT_SUB_OPTION;
+    private static volatile boolean deferredSend = DEFAULT_SUB_OPTION;
+    private static volatile int deferredDelaySec = DEFAULT_DELAY_SEC;
 
     private VibeGramGhostMode() {
     }
@@ -88,6 +99,14 @@ public final class VibeGramGhostMode implements
                 context,
                 KEY_HIDE_LOCAL_ONLINE,
                 DEFAULT_SUB_OPTION
+        );
+        deferredSend = VibeGramSettingsStore.getBoolean(
+                context,
+                KEY_DEFERRED_SEND,
+                DEFAULT_SUB_OPTION
+        );
+        deferredDelaySec = normalizeDelaySec(
+                VibeGramSettingsStore.getInt(context, KEY_DEFERRED_DELAY_SEC, DEFAULT_DELAY_SEC)
         );
 
         VibeGramSettingsRegistry.registerPatchModule("ghost_mode");
@@ -200,7 +219,7 @@ public final class VibeGramGhostMode implements
                 VibeGramSettingsRegistry.CATEGORY_PRIVACY,
                 "vibegram_privacy_filters",
                 "Что скрывать",
-                "Применяется мгновенно без перезапуска Telegram. Отправка собственного сообщения всё равно может обновить ваш статус на сервере.",
+                "Применяется мгновенно без перезапуска Telegram.",
                 VibeGramSettingItem.toggle(
                         KEY_HIDE_LOCAL_ONLINE,
                         "Показывать «Режим призрака» в профиле",
@@ -209,6 +228,66 @@ public final class VibeGramGhostMode implements
                             @Override
                             public void onToggle(Context ctx, boolean newValue) {
                                 hideLocalOnline = newValue;
+                            }
+                        }
+                )
+        );
+
+        VibeGramSettingsRegistry.registerSectionItem(
+                VibeGramSettingsRegistry.CATEGORY_PRIVACY,
+                "vibegram_privacy_deferred",
+                "Отложенная отправка",
+                null,
+                VibeGramSettingItem.toggle(
+                        KEY_DEFERRED_SEND,
+                        "Отправлять сообщения отложенно",
+                        DEFAULT_SUB_OPTION,
+                        new VibeGramSettingItem.OnToggleListener() {
+                            @Override
+                            public void onToggle(Context ctx, boolean newValue) {
+                                deferredSend = newValue;
+                            }
+                        }
+                )
+        );
+        VibeGramSettingsRegistry.registerSectionItem(
+                VibeGramSettingsRegistry.CATEGORY_PRIVACY,
+                "vibegram_privacy_deferred",
+                "Отложенная отправка",
+                "При активном «Режиме призрака» сообщения отправляются как отложенные на выбранную задержку, чтобы отправка не переводила аккаунт в «в сети». Не применяется в «Избранном», секретных чатах и ботах.",
+                VibeGramSettingItem.action(
+                        KEY_DEFERRED_DELAY_SEC,
+                        "Задержка отправки",
+                        new VibeGramSettingItem.ValueProvider() {
+                            @Override
+                            public CharSequence getValue(Context ctx) {
+                                int sec = ctx != null
+                                        ? normalizeDelaySec(VibeGramSettingsStore.getInt(
+                                                ctx,
+                                                KEY_DEFERRED_DELAY_SEC,
+                                                deferredDelaySec
+                                        ))
+                                        : deferredDelaySec;
+                                return sec + " сек";
+                            }
+                        },
+                        new VibeGramSettingItem.OnActionClickListener() {
+                            @Override
+                            public void onClick(Context ctx, Runnable refreshList) {
+                                int current = ctx != null
+                                        ? normalizeDelaySec(VibeGramSettingsStore.getInt(
+                                                ctx,
+                                                KEY_DEFERRED_DELAY_SEC,
+                                                deferredDelaySec
+                                        ))
+                                        : deferredDelaySec;
+                                int next = nextDelaySec(current);
+                                deferredDelaySec = next;
+                                VibeGramSettingsStore.setInt(ctx, KEY_DEFERRED_DELAY_SEC, next);
+                                VibeGramSettingsRegistry.clearResetFeedback();
+                                if (refreshList != null) {
+                                    refreshList.run();
+                                }
                             }
                         }
                 )
@@ -261,6 +340,54 @@ public final class VibeGramGhostMode implements
     }
 
     /**
+     * Invoked at entry of SendMessagesHelper.sendMessage(SendMessageParams) (Lh4a.q0(Lf4a)).
+     * Automatically assigns a short future scheduleDate when Ghost Mode + Deferred Send are active,
+     * so Telegram delivers the message via its native scheduled queue without flipping online status.
+     */
+    public static void applyDeferredSend(vc0 sender, f4a params) {
+        if (!masterEnabled || !deferredSend || sender == null || params == null) {
+            return;
+        }
+        try {
+            // Respect manual scheduleDate (A) and quick-reply shortcuts (C).
+            if (params.A != 0 || params.C != 0) {
+                return;
+            }
+            long dialogId = params.p;
+            if (dialogId == 0L) {
+                return;
+            }
+            // Skip encrypted (secret) chats and folder/special positive dialog IDs.
+            if (dialogId > 0L && (dialogId & SPECIAL_POSITIVE_DIALOG_MASK) != 0L) {
+                return;
+            }
+            int account = sender.currentAccount;
+            // Skip Saved Messages (sending to self).
+            a6c userConfig = a6c.h(account);
+            if (userConfig != null && dialogId == userConfig.e()) {
+                return;
+            }
+            // Skip bots (Telegram rejects scheduled messages to bots).
+            if (dialogId > 0L) {
+                x87 controller = x87.s1(account);
+                if (controller != null) {
+                    TLRPC.User user = controller.X1(Long.valueOf(dialogId));
+                    if (user != null && user.bot) {
+                        return;
+                    }
+                }
+            }
+            ConnectionsManager cm = ConnectionsManager.getInstance(account);
+            int now = cm != null ? cm.getCurrentTime() : 0;
+            if (now <= 0) {
+                now = (int) (System.currentTimeMillis() / 1000L);
+            }
+            params.A = now + normalizeDelaySec(deferredDelaySec);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
      * Optional local status override for LocaleController.formatUserStatus(account, user, isOnline, ...).
      * Returns a non-null label only for the local user (user.self == true) when Ghost Mode hides online status.
      */
@@ -306,6 +433,24 @@ public final class VibeGramGhostMode implements
         }
     }
 
+    private static int normalizeDelaySec(int value) {
+        for (int i = 0; i < DELAY_OPTIONS_SEC.length; i++) {
+            if (DELAY_OPTIONS_SEC[i] == value) {
+                return value;
+            }
+        }
+        return DEFAULT_DELAY_SEC;
+    }
+
+    private static int nextDelaySec(int current) {
+        for (int i = 0; i < DELAY_OPTIONS_SEC.length; i++) {
+            if (DELAY_OPTIONS_SEC[i] == current) {
+                return DELAY_OPTIONS_SEC[(i + 1) % DELAY_OPTIONS_SEC.length];
+            }
+        }
+        return DEFAULT_DELAY_SEC;
+    }
+
     @Override
     public e createScreen(String categoryId) {
         return new VibeGramPrivacyGroupScreen();
@@ -319,6 +464,8 @@ public final class VibeGramGhostMode implements
         hideStoryViews = DEFAULT_SUB_OPTION;
         hideOnline = DEFAULT_SUB_OPTION;
         hideLocalOnline = DEFAULT_SUB_OPTION;
+        deferredSend = DEFAULT_SUB_OPTION;
+        deferredDelaySec = DEFAULT_DELAY_SEC;
     }
 
     @Override
@@ -346,9 +493,15 @@ public final class VibeGramGhostMode implements
         if (context != null ? VibeGramSettingsStore.getBoolean(context, KEY_HIDE_ONLINE, hideOnline) : hideOnline) {
             count++;
         }
+        boolean deferred = context != null
+                ? VibeGramSettingsStore.getBoolean(context, KEY_DEFERRED_SEND, deferredSend)
+                : deferredSend;
+        if (deferred) {
+            count++;
+        }
         if (count == 0) {
             return compact ? "Фильтры выкл" : "Без активных фильтров";
         }
-        return compact ? ("Режим призрака (" + count + "/4)") : ("Включён (" + count + "/4)");
+        return compact ? ("Режим призрака (" + count + "/5)") : ("Включён (" + count + "/5)");
     }
 }

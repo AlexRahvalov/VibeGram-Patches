@@ -12,5 +12,6 @@ public final class TLRPC {
 
     public static class User extends TLObject {
         public boolean self;
+        public boolean bot;
     }
 }
