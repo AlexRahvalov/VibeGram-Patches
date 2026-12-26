@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2-dev.1 (2026-12-26)
+
+- Move the Ghost Mode 👻 indicator toggle from Privacy to Appearance (Theme -> Indicator -> Status).
+
 ## 1.3.1 (2026-12-26)
 
 ### Fixed
