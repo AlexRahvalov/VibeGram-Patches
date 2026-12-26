@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-dev.3 (2026-12-26)
+
+### Fixed
+- Embed the real bundle version in the MPP manifest so Morphe Manager displays the patch version instead of unspecified.
+
 ## 0.1.0-dev.2 (2026-12-26)
 
 ### Added
