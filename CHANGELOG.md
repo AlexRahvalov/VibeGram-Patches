@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.2-dev.2 (2026-12-26)
+
+- Turn off all dependent Ghost Mode sub-toggles when the master Ghost Mode switch is disabled, and restore the saved selection when re-enabled.
+- Move the Ghost Mode 👻 indicator toggle from Privacy to Appearance (Theme -> Indicator -> Status).
+
 ## 1.3.2-dev.1 (2026-12-26)
 
 - Move the Ghost Mode 👻 indicator toggle from Privacy to Appearance (Theme -> Indicator -> Status).
