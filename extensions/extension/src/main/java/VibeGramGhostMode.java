@@ -101,11 +101,17 @@ public final class VibeGramGhostMode implements
     private static volatile int lastOfflineSec = 0;
     private static volatile long lastDeferredSendElapsedMs = 0L;
 
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
     private static volatile WeakReference<e> lastDialogsRef;
+    private static volatile WeakReference<Object> lastDialogsHeaderRef;
     private static volatile WeakReference<e> lastContactsRef;
     private static volatile WeakReference<h7a> lastSettingsRef;
     private static volatile WeakReference<e> lastSelfProfileRef;
     private static volatile Field simpleActionBarField;
+    private static volatile Field dialogsHeaderField;
+    private static volatile Field cc3TitleField;
+    private static volatile Field cc3TitleViewField;
+    private static volatile Field cc3OverlayActiveField;
     private static volatile Field profileUserIdField;
     private static volatile Field profileNameViewField;
 
@@ -629,6 +635,66 @@ public final class VibeGramGhostMode implements
         return masterEnabled && showGhostBadge;
     }
 
+    public static void scheduleDialogsGhostBadge(final e fragment) {
+        if (fragment == null) {
+            return;
+        }
+        MAIN_HANDLER.post(new Runnable() {
+            @Override
+            public void run() {
+                applyDialogsGhostBadge(fragment);
+            }
+        });
+    }
+
+    public static void scheduleDialogsHeaderGhostBadge(final Object header) {
+        if (header == null) {
+            return;
+        }
+        MAIN_HANDLER.post(new Runnable() {
+            @Override
+            public void run() {
+                applyDialogsHeaderGhostBadge(header);
+            }
+        });
+    }
+
+    public static void scheduleContactsGhostBadge(final e fragment) {
+        if (fragment == null) {
+            return;
+        }
+        MAIN_HANDLER.post(new Runnable() {
+            @Override
+            public void run() {
+                applyContactsGhostBadge(fragment);
+            }
+        });
+    }
+
+    public static void scheduleSettingsGhostBadge(final h7a settings) {
+        if (settings == null) {
+            return;
+        }
+        MAIN_HANDLER.post(new Runnable() {
+            @Override
+            public void run() {
+                applySettingsGhostBadge(settings);
+            }
+        });
+    }
+
+    public static void scheduleProfileGhostBadge(final e fragment) {
+        if (fragment == null) {
+            return;
+        }
+        MAIN_HANDLER.post(new Runnable() {
+            @Override
+            public void run() {
+                applyProfileGhostBadge(fragment);
+            }
+        });
+    }
+
     /**
      * Updates the Chats tab ActionBar title ("Telegram" <-> "Telegram 👻") in DialogsActivity (Lgf3).
      * Leaves Archive, Folders, and chat-picker titles untouched.
@@ -660,6 +726,76 @@ public final class VibeGramGhostMode implements
                     if (!target.equals(cur)) {
                         sab.setTitle(target);
                     }
+                }
+            }
+            Object header = getDialogsHeader(fragment);
+            if (header != null) {
+                applyDialogsHeaderGhostBadge(header);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Updates Telegram 13.4.6's main Chats header (DialogStoriesCell / Lcc3):
+     * g0 (CharSequence base title), h0 (overlay active), and U (AnimatedTextView / Lsn).
+     */
+    public static void applyDialogsHeaderGhostBadge(Object header) {
+        if (header == null) {
+            return;
+        }
+        try {
+            lastDialogsHeaderRef = new WeakReference<Object>(header);
+            Class<?> cc3 = findFieldOwner(header.getClass(), "g0");
+            if (cc3 == null) {
+                return;
+            }
+            Field fTitle = cc3TitleField;
+            if (fTitle == null) {
+                fTitle = cc3.getDeclaredField("g0");
+                fTitle.setAccessible(true);
+                cc3TitleField = fTitle;
+            }
+            Field fView = cc3TitleViewField;
+            if (fView == null) {
+                fView = cc3.getDeclaredField("U");
+                fView.setAccessible(true);
+                cc3TitleViewField = fView;
+            }
+            Field fOverlay = cc3OverlayActiveField;
+            if (fOverlay == null) {
+                fOverlay = cc3.getDeclaredField("h0");
+                fOverlay.setAccessible(true);
+                cc3OverlayActiveField = fOverlay;
+            }
+
+            Object viewObj = fView.get(header);
+            sn titleView = viewObj instanceof sn ? (sn) viewObj : null;
+
+            Object rawTitleObj = fTitle.get(header);
+            String curTitle = rawTitleObj != null ? rawTitleObj.toString() : null;
+            if ((curTitle == null || curTitle.length() == 0) && titleView != null) {
+                CharSequence tvText = titleView.getText();
+                if (tvText != null) {
+                    curTitle = tvText.toString();
+                }
+            }
+            String base = stripGhostTitleSuffix(curTitle);
+            if (!isMainTelegramTitle(base)) {
+                return;
+            }
+
+            boolean show = shouldShowGhostBadge();
+            String target = show ? (base + GHOST_TITLE_SUFFIX) : base;
+            if (!target.equals(curTitle)) {
+                fTitle.set(header, target);
+            }
+            boolean overlayActive = fOverlay.getBoolean(header);
+            if (!overlayActive && titleView != null) {
+                CharSequence rendered = titleView.getText();
+                String renderedStr = rendered != null ? rendered.toString() : null;
+                if (!target.equals(renderedStr)) {
+                    titleView.c(target, false, false);
                 }
             }
         } catch (Throwable ignored) {
@@ -806,6 +942,13 @@ public final class VibeGramGhostMode implements
                             applyDialogsGhostBadge(f);
                         }
                     }
+                    WeakReference<Object> dialogsHeader = lastDialogsHeaderRef;
+                    if (dialogsHeader != null) {
+                        Object h = dialogsHeader.get();
+                        if (h != null) {
+                            applyDialogsHeaderGhostBadge(h);
+                        }
+                    }
                     WeakReference<e> contacts = lastContactsRef;
                     if (contacts != null) {
                         e f = contacts.get();
@@ -867,6 +1010,37 @@ public final class VibeGramGhostMode implements
         } catch (Throwable ignored) {
         }
         return "Контакты".equals(base) || "Contacts".equals(base);
+    }
+
+    private static Object getDialogsHeader(e fragment) {
+        try {
+            Field f = dialogsHeaderField;
+            if (f == null) {
+                Class<?> owner = findFieldOwner(fragment.getClass(), "F0");
+                if (owner == null) {
+                    return null;
+                }
+                f = owner.getDeclaredField("F0");
+                f.setAccessible(true);
+                dialogsHeaderField = f;
+            }
+            return f.get(fragment);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static Class<?> findFieldOwner(Class<?> start, String fieldName) {
+        Class<?> cls = start;
+        while (cls != null && cls != Object.class) {
+            try {
+                cls.getDeclaredField(fieldName);
+                return cls;
+            } catch (NoSuchFieldException ignored) {
+                cls = cls.getSuperclass();
+            }
+        }
+        return null;
     }
 
     private static sga getSimpleActionBar(e fragment) {

@@ -138,77 +138,46 @@ val ghostModePatch = patch(
             "Expected at least one self-profile Online string lookup in ProfileActivity.o4(Z)V"
         }
 
-        val profileEdits = mutableListOf<Pair<Int, String>>()
-        for ((insertIndex, resultReg) in hookSites) {
-            profileEdits.add(
-                insertIndex to """
+        for ((insertIndex, resultReg) in hookSites.asReversed()) {
+            profileMatch.method.addInstructions(
+                insertIndex,
+                """
                     invoke-static/range {v$resultReg .. v$resultReg}, LVibeGramGhostMode;->overrideLocalProfileOnline(Ljava/lang/String;)Ljava/lang/String;
                     move-result-object v$resultReg
                 """
             )
         }
-        for (i in instructions.indices) {
-            if (instructions[i].opcode == Opcode.RETURN_VOID) {
-                profileEdits.add(
-                    i to """
-                        invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyProfileGhostBadge(Lorg/telegram/ui/ActionBar/e;)V
-                    """
-                )
-            }
-        }
-        for ((insertIndex, smali) in profileEdits.sortedByDescending { it.first }) {
-            profileMatch.method.addInstructions(insertIndex, smali)
-        }
-
-        val returnHooks = listOf(
-            Triple(
-                profileOnResumeFingerprint,
-                Opcode.RETURN_VOID,
-                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyProfileGhostBadge(Lorg/telegram/ui/ActionBar/e;)V"
-            ),
-            Triple(
-                dialogsCreateViewFingerprint,
-                Opcode.RETURN_OBJECT,
-                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyDialogsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V"
-            ),
-            Triple(
-                dialogsOnResumeFingerprint,
-                Opcode.RETURN_VOID,
-                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyDialogsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V"
-            ),
-            Triple(
-                contactsCreateViewFingerprint,
-                Opcode.RETURN_OBJECT,
-                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyContactsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V"
-            ),
-            Triple(
-                contactsOnResumeFingerprint,
-                Opcode.RETURN_VOID,
-                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyContactsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V"
-            ),
-            Triple(
-                settingsUpdateUserFingerprint,
-                Opcode.RETURN_VOID,
-                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applySettingsGhostBadge(Lh7a;)V"
-            ),
-            Triple(
-                settingsOnResumeFingerprint,
-                Opcode.RETURN_VOID,
-                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applySettingsGhostBadge(Lh7a;)V"
-            )
+        // Always hook at index 0 where p0 is guaranteed by ART verifier to be `this`
+        // (R8 may reuse p0 before return instructions in optimized methods).
+        profileMatch.method.addInstructions(
+            0,
+            """
+                invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->scheduleProfileGhostBadge(Lorg/telegram/ui/ActionBar/e;)V
+            """
         )
 
-        for ((fingerprint, returnOpcode, smali) in returnHooks) {
+        val entryHooks = listOf(
+            profileOnResumeFingerprint to
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyProfileGhostBadge(Lorg/telegram/ui/ActionBar/e;)V",
+            dialogsCreateViewFingerprint to
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->scheduleDialogsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V",
+            dialogsOnResumeFingerprint to
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyDialogsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V",
+            dialogsHeaderUpdateTitleFingerprint to
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->scheduleDialogsHeaderGhostBadge(Ljava/lang/Object;)V",
+            contactsCreateViewFingerprint to
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->scheduleContactsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V",
+            contactsOnResumeFingerprint to
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applyContactsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V",
+            settingsUpdateUserFingerprint to
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->scheduleSettingsGhostBadge(Lh7a;)V",
+            settingsOnResumeFingerprint to
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostMode;->applySettingsGhostBadge(Lh7a;)V"
+        )
+
+        for ((fingerprint, smali) in entryHooks) {
             val match = fingerprint.matchAll(1..1).single()
-            val method = match.method
-            val insns = method.implementation!!.instructions
-            val returnIndices = insns.indices.filter { insns[it].opcode == returnOpcode }
-            require(returnIndices.isNotEmpty()) {
-                "Expected at least one $returnOpcode in ${method.definingClass}->${method.name}"
-            }
-            for (idx in returnIndices.asReversed()) {
-                method.addInstructions(idx, smali)
-            }
+            match.method.addInstructions(0, smali)
         }
     }
 }
@@ -333,6 +302,20 @@ private val dialogsOnResumeFingerprint = Fingerprint(
         classDef.type == "Lgf3;" &&
             method.name == "onResume" &&
             method.parameterTypes.isEmpty() &&
+            method.returnType == "V"
+    }
+)
+
+private val dialogsHeaderUpdateTitleFingerprint = Fingerprint(
+    filters = listOf(
+        string("Stories")
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lcc3;" &&
+            method.name == "p" &&
+            method.parameterTypes.size == 2 &&
+            method.parameterTypes[0].toString() == "Z" &&
+            method.parameterTypes[1].toString() == "Z" &&
             method.returnType == "V"
     }
 )
