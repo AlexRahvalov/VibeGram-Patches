@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-dev.5 (2026-12-26)
+
+### Added
+- Display the patch bundle version automatically inside VibeGram Settings under About and in the About category subtitle.
+
 ## 0.1.0-dev.4 (2026-12-26)
 
 ### Added
