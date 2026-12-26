@@ -1,4 +1,6 @@
 import android.content.Context;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.util.SparseArray;
 import app.vibegram.extension.settings.VibeGramSettingItem;
 import app.vibegram.extension.settings.VibeGramSettingsCategory;
@@ -44,6 +46,16 @@ public final class VibeGramAmoledTheme implements
     private static final int SEPARATOR_DARK = 0xFF1E1E1E;
     private static final int SELECTOR_RIPPLE = 0x18FFFFFF;
     private static final int GLASS_BLACK = 0xCC000000;
+    private static final int SERVICE_PILL_DARK = 0xB0121214;
+    private static final int SERVICE_PILL_SELECTED = 0xCC1E1E22;
+
+    // Neutral silver-charcoal gradient colors painted over a pure #000000 AMOLED canvas
+    // when MotionBackgroundDrawable uses negative intensity (dark pattern mode).
+    private static final int AMOLED_PATTERN_INTENSITY = -50;
+    private static final int AMOLED_PATTERN_C1 = 0xFF424248;
+    private static final int AMOLED_PATTERN_C2 = 0xFF34343A;
+    private static final int AMOLED_PATTERN_C3 = 0xFF4A4A52;
+    private static final int AMOLED_PATTERN_C4 = 0xFF2E2E34;
 
     private static final VibeGramAmoledTheme INSTANCE = new VibeGramAmoledTheme();
     private static final Object TABLE_LOCK = new Object();
@@ -189,6 +201,53 @@ public final class VibeGramAmoledTheme implements
         return isDark(provider, current) ? SECTION_CARD : 0;
     }
 
+    /**
+     * Converts Telegram's dark chat MotionBackgroundDrawable (Lid7;) into a true-black
+     * #000000 AMOLED canvas with a softly visible lighter pattern (negative intensity mode),
+     * or pure #000000 when no pattern bitmap is attached.
+     */
+    public static void applyAmoledMotion(id7 motion) {
+        if (!enabled || motion == null || !isCurrentTelegramThemeDark()) {
+            return;
+        }
+        try {
+            if (motion.t != null) {
+                motion.s = AMOLED_PATTERN_INTENSITY;
+                motion.u = true;
+                motion.p(
+                        true,
+                        AMOLED_PATTERN_C1,
+                        AMOLED_PATTERN_C2,
+                        AMOLED_PATTERN_C3,
+                        AMOLED_PATTERN_C4
+                );
+                motion.v(motion.e());
+            } else {
+                motion.p(true, PURE_BLACK, PURE_BLACK, PURE_BLACK, PURE_BLACK);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Transforms chat wallpaper drawables returned by Theme.loadWallpaper / createDefaultWallpaper
+     * into true-black AMOLED backgrounds while keeping light themes completely untouched.
+     */
+    public static Drawable applyAmoledWallpaper(Drawable drawable) {
+        if (!enabled || drawable == null || !isCurrentTelegramThemeDark()) {
+            return drawable;
+        }
+        try {
+            if (drawable instanceof id7) {
+                applyAmoledMotion((id7) drawable);
+            } else if (drawable instanceof ColorDrawable) {
+                ((ColorDrawable) drawable).setColor(PURE_BLACK);
+            }
+        } catch (Throwable ignored) {
+        }
+        return drawable;
+    }
+
     private static boolean isCurrentTelegramThemeDark() {
         try {
             gjb current = hjb.I;
@@ -215,6 +274,7 @@ public final class VibeGramAmoledTheme implements
             if (current != null) {
                 boolean night = current == hjb.J;
                 hjb.K1(current, night, current.Z, null);
+                hjb.o1(true);
             }
         } catch (Throwable ignored) {
         }
@@ -306,6 +366,8 @@ public final class VibeGramAmoledTheme implements
         map.put("chat_inCodeBackground", CODE_DARK);
         map.put("chat_inTableBackground", SEARCH_DARK);
         map.put("chat_inArticleCodeBackground", CODE_DARK);
+        map.put("chat_serviceBackground", SERVICE_PILL_DARK);
+        map.put("chat_serviceBackgroundSelected", SERVICE_PILL_SELECTED);
         map.put("chats_pinnedOverlay", PINNED_OVERLAY);
         map.put("profile_actionBackground", ACTION_PILL);
         map.put("profile_actionPressedBackground", ACTION_PILL_PRESSED);

@@ -10,4 +10,7 @@ public final class hjb {
 
     public static void K1(gjb theme, boolean night, int accentId, View view) {
     }
+
+    public static void o1(boolean force) {
+    }
 }
