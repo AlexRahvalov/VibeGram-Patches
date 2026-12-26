@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 (2026-12-26)
+
+- Show a live 👻 indicator when Ghost Mode is enabled in Chats (Telegram 👻), Contacts (Contacts 👻), Settings, and self Profile.
+- Place the profile 👻 indicator in a separate spaced slot without replacing the user's custom emoji status.
+- Hide the 👻 indicator immediately across all tabs when Ghost Mode or the badge toggle is turned off.
+
 ## 1.2.1 (2026-12-26)
 
 - Show actual last seen activity time in self profile when Ghost Mode is enabled instead of a static label.
