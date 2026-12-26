@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0-dev.2 (2026-12-26)
+
+### Fixed
+- Avoid opening the Anti-Delete database in isolated background processes.
+
 ## 1.5.0-dev.1 (2026-12-26)
 
 ### Added
