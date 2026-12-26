@@ -15,9 +15,11 @@ import zipfile
 from datetime import datetime, timezone
 
 FORBIDDEN_EXACT_CLASSES = {
+    "La6c;",
     "Lcve;",
     "Ld7a;",
     "Ldjb;",
+    "Lf4a;",
     "Lgjb;",
     "Lh3c;",
     "Lhjb;",
@@ -26,6 +28,8 @@ FORBIDDEN_EXACT_CLASSES = {
     "Ls4c;",
     "Lta;",
     "Lv4c;",
+    "Lvc0;",
+    "Lx87;",
     "Lz39;",
 }
 

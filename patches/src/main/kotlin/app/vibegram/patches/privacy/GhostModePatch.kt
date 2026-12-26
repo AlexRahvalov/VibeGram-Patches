@@ -79,6 +79,29 @@ val ghostModePatch = patch(
             """
         )
 
+        val sendMessageMatch = sendMessageParamsFingerprint.matchAll(1..1).single()
+        // SendMessagesHelper.sendMessage(SendMessageParams) (Lh4a.q0(Lf4a;)V) has regs=112, ins=2
+        // (p0=v110, p1=v111). Use invoke-static/range because parameter registers are >= 16.
+        sendMessageMatch.method.addInstructions(
+            0,
+            """
+                invoke-static/range {p0 .. p1}, LVibeGramGhostMode;->applyDeferredSend(Lvc0;Lf4a;)V
+            """
+        )
+
+        val openScheduledMatch = openScheduledMessagesFingerprint.matchAll(1..1).single()
+        // ChatActivity.openScheduledMessages (Lvr1.za(IZ)V) has regs=8, ins=3 (v0..v4 locals).
+        openScheduledMatch.method.addInstructions(
+            0,
+            """
+                invoke-static {}, LVibeGramGhostMode;->shouldSuppressOpenScheduled()Z
+                move-result v0
+                if-eqz v0, :vg_ghost_open_scheduled
+                return-void
+                :vg_ghost_open_scheduled
+            """
+        )
+
         val profileMatch = profileUpdateDataFingerprint.matchAll(1..1).single()
         val instructions = profileMatch.method.implementation!!.instructions
         val onlineRegs = mutableSetOf<Int>()
@@ -186,6 +209,39 @@ private val profileUpdateDataFingerprint = Fingerprint(
             method.name == "o4" &&
             method.parameterTypes.size == 1 &&
             method.parameterTypes[0].toString() == "Z" &&
+            method.returnType == "V"
+    }
+)
+
+private val sendMessageParamsFingerprint = Fingerprint(
+    filters = listOf(
+        methodCall(
+            definingClass = "Lorg/telegram/tgnet/TLRPC\$TL_messages_sendMessage;",
+            name = "<init>",
+            parameters = emptyList(),
+            returnType = "V"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lh4a;" &&
+            method.name == "q0" &&
+            method.parameterTypes.size == 1 &&
+            method.parameterTypes[0].toString() == "Lf4a;" &&
+            method.returnType == "V"
+    }
+)
+
+private val openScheduledMessagesFingerprint = Fingerprint(
+    filters = listOf(
+        string("chatMode"),
+        string("converting_toast")
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lvr1;" &&
+            method.name == "za" &&
+            method.parameterTypes.size == 2 &&
+            method.parameterTypes[0].toString() == "I" &&
+            method.parameterTypes[1].toString() == "Z" &&
             method.returnType == "V"
     }
 )

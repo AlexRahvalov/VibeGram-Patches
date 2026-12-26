@@ -13,6 +13,10 @@ public class ConnectionsManager {
         return 0;
     }
 
+    public int getCurrentTime() {
+        return 0;
+    }
+
     public int sendRequest(TLObject object, RequestDelegate completionBlock) {
         return 0;
     }
