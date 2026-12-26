@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-dev.4 (2026-12-26)
+
+### Added
+- Add Hide Sponsored Messages patch to hide channel ads, video ads, and feed ads.
+- Add Chats category screen to VibeGram Settings with a live toggle for sponsored messages.
+
 ## 0.2.0-dev.3 (2026-12-26)
 
 ### Fixed
