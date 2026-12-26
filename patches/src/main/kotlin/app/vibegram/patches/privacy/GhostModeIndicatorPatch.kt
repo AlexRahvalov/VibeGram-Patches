@@ -53,6 +53,8 @@ val ghostModeIndicatorPatch = patch(
                 "invoke-static/range {p0 .. p0}, LVibeGramGhostBadge;->scheduleDialogsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V",
             badgeDialogsOnResumeFingerprint to
                 "invoke-static/range {p0 .. p0}, LVibeGramGhostBadge;->applyDialogsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V",
+            badgeDialogsUpdateTitleFingerprint to
+                "invoke-static/range {p0 .. p0}, LVibeGramGhostBadge;->scheduleDialogsGhostBadge(Lorg/telegram/ui/ActionBar/e;)V",
             badgeDialogsHeaderUpdateTitleFingerprint to
                 "invoke-static/range {p0 .. p0}, LVibeGramGhostBadge;->scheduleDialogsHeaderGhostBadge(Ljava/lang/Object;)V",
             badgeContactsCreateViewFingerprint to
@@ -125,6 +127,24 @@ private val badgeDialogsOnResumeFingerprint = Fingerprint(
     custom = { method, classDef ->
         classDef.type == "Lgf3;" &&
             method.name == "onResume" &&
+            method.parameterTypes.isEmpty() &&
+            method.returnType == "V"
+    }
+)
+
+private val badgeDialogsUpdateTitleFingerprint = Fingerprint(
+    filters = listOf(
+        string("Recipient"),
+        methodCall(
+            definingClass = "Lorg/telegram/ui/ActionBar/a;",
+            name = "setTitle",
+            parameters = listOf("Ljava/lang/CharSequence;"),
+            returnType = "V"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lgf3;" &&
+            method.name == "y5" &&
             method.parameterTypes.isEmpty() &&
             method.returnType == "V"
     }
