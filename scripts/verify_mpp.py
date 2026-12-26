@@ -14,31 +14,31 @@ import sys
 import zipfile
 from datetime import datetime, timezone
 
-FORBIDDEN_EXACT_CLASSES = {
-    "La6c;",
-    "Lcve;",
-    "Ld7a;",
-    "Ldjb;",
-    "Lf4a;",
-    "Lgjb;",
-    "Lh3c;",
-    "Lh7a;",
-    "Lhjb;",
-    "Lid7;",
-    "Ln76;",
-    "Lnha;",
-    "Lod;",
-    "Lq4c;",
-    "Lrd;",
-    "Ls4c;",
-    "Lsga;",
-    "Lsn;",
-    "Lta;",
-    "Lv4c;",
-    "Lvc0;",
-    "Lx87;",
-    "Lz39;",
-}
+# Compile-only Telegram stubs live in stubs/telegram-api; any class defined there must never be
+# packaged into extension.mpe. The list is derived from the sources so it cannot drift.
+STUBS_DIR = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    os.pardir,
+    "stubs",
+    "telegram-api",
+    "src",
+    "main",
+    "java",
+)
+
+
+def load_stub_descriptors(stubs_dir: str = STUBS_DIR) -> set[str]:
+    descriptors: set[str] = set()
+    if not os.path.isdir(stubs_dir):
+        return descriptors
+    for root, _dirs, files in os.walk(stubs_dir):
+        for name in files:
+            if not name.endswith(".java"):
+                continue
+            rel = os.path.relpath(os.path.join(root, name), stubs_dir)
+            descriptors.add("L" + rel[: -len(".java")].replace(os.sep, "/") + ";")
+    return descriptors
+
 
 SHORT_TOP_LEVEL_RE = re.compile(r"^L[a-zA-Z0-9_]{1,3};$")
 
@@ -158,10 +158,14 @@ def main() -> int:
                     ext_classes.extend(parse_dex_classes(ext_zf.read(dn)))
 
         ext_classes = sorted(set(ext_classes))
+        stub_descriptors = load_stub_descriptors()
+        if not stub_descriptors:
+            print("ERROR: stubs/telegram-api sources not found; cannot check for stub leaks", file=sys.stderr)
+            return 1
         leaked_stubs = [
             c
             for c in ext_classes
-            if c.startswith("Lorg/telegram/") or c in FORBIDDEN_EXACT_CLASSES
+            if c.startswith("Lorg/telegram/") or c in stub_descriptors
         ]
         short_collisions = [c for c in ext_classes if SHORT_TOP_LEVEL_RE.match(c)]
 

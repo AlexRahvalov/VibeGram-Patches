@@ -20,7 +20,8 @@
   - рантайм-контроллеры (`VibeGramLocale`, `VibeGramAmoledTheme`, `VibeGramGhostMode`, `VibeGramGhostBadge`, `VibeGramSponsoredMessages`, `VibeGramContentRestrictions`, `VibeGramHideStories`).
 - `stubs/telegram-api/` — `compileOnly`-заглушки Telegram `13.4.6 (74211)` (не попадают в DEX расширения).
 - `extensions/proguard-rules.pro` — `-dontobfuscate` и `-keep` для всех точек входа расширения.
-- `scripts/verify_mpp.py` — CI-проверка `.mpp` (манифест, версия, 0 утечек заглушек, 0 коллизий коротких имён классов, генерация `patches-list.json`).
+- `scripts/verify_mpp.py` — CI-проверка `.mpp` (манифест, версия, 0 утечек заглушек — список классов берётся из `stubs/telegram-api`, 0 коллизий коротких имён классов, генерация `patches-list.json`).
+- `scripts/lint_extension.py` — CI-проверка расширения: широкий `catch` обязан писать в `VibeGramLog` или пробрасывать исключение; юнит-тесты скриптов лежат в `scripts/test_*.py`.
 
 ## Навигация и контракты настроек
 
