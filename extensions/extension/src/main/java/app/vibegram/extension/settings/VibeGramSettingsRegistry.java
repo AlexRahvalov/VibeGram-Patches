@@ -454,6 +454,9 @@ public final class VibeGramSettingsRegistry {
         if ("anti_delete_messages".equals(key)) {
             return VibeGramStrings.pick("Удалённые", "Deleted");
         }
+        if ("edit_history_enabled".equals(key)) {
+            return VibeGramStrings.pick("Правки", "Edits");
+        }
         return fallback;
     }
 
