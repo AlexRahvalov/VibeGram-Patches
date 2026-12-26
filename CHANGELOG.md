@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.0-dev.1 (2026-12-26)
+## 1.6.0 (2026-12-26)
 
 ### Added
 - Added Edit History patch (off by default) to record local versions of edited messages in non-secret chats and channels and mark them with a pencil icon.
