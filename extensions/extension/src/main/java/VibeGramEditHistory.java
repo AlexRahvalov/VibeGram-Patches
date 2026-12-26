@@ -30,6 +30,7 @@ public final class VibeGramEditHistory implements
     public static final String PREF_KEY = "edit_history_enabled";
     private static final String ACTION_VIEW_KEY = "edit_history_view";
     private static final String ACTION_CLEAR_KEY = "edit_history_clear";
+    private static final int OPTION_EDIT_HISTORY = 915001;
     private static final boolean DEFAULT_ENABLED = false;
     private static final String EDITED_PREFIX = "\u270E ";
     private static final int MAX_PREVIEW_LEN = 48;
@@ -69,6 +70,9 @@ public final class VibeGramEditHistory implements
     private static volatile Field cellTimeWidthField;
     private static volatile Field cellTimeTextWidthField;
     private static volatile Field themeTimePaintField;
+    private static volatile Field chatSelectedObjField;
+    private static volatile java.lang.reflect.Method chatGetActivityMethod;
+    private static volatile int cachedHistoryIconRes = -1;
 
     private VibeGramEditHistory() {
     }
@@ -298,6 +302,90 @@ public final class VibeGramEditHistory implements
         }
     }
 
+    /**
+     * Called before return-void in Lvr1.I6 (ChatActivity.fillMessageMenu).
+     * Adds an "История изменений / Edit history" option directly into the message
+     * context menu whenever the message has at least two saved versions (AyuGram-style).
+     */
+    @SuppressWarnings("unchecked")
+    public static void addMessageMenuOption(
+            Object chatActivity,
+            Object messageObject,
+            ArrayList items,
+            ArrayList options,
+            ArrayList icons
+    ) {
+        if (!enabled || chatActivity == null || messageObject == null
+                || items == null || options == null || items.isEmpty() || options.isEmpty()) {
+            return;
+        }
+        try {
+            if (!ensureOwnerField(messageObject)) {
+                return;
+            }
+            Object tlMsg = msgObjOwnerField.get(messageObject);
+            if (tlMsg == null) {
+                return;
+            }
+            long[] meta = captureMessage(tlMsg);
+            if (meta == null) {
+                return;
+            }
+            long channelId = meta[0];
+            int msgId = (int) meta[1];
+            if (!VibeGramEditHistoryStore.hasHistory(channelId, msgId)) {
+                return;
+            }
+            if (options.contains(OPTION_EDIT_HISTORY)) {
+                return;
+            }
+            items.add(VibeGramStrings.pick("История изменений", "Edit history"));
+            options.add(OPTION_EDIT_HISTORY);
+            if (icons != null) {
+                icons.add(resolveHistoryIcon(chatActivity));
+            }
+        } catch (Throwable t) {
+            VibeGramLog.warn("edithistory.addMenuOption", t);
+        }
+    }
+
+    /**
+     * Called at the top of Lvr1.Ta(I) (ChatActivity.processSelectedOption).
+     * Opens the native version history dialog for the selected message.
+     */
+    public static boolean handleSelectedOption(Object chatActivity, int option) {
+        if (option != OPTION_EDIT_HISTORY || chatActivity == null) {
+            return false;
+        }
+        try {
+            Activity activity = getChatActivity(chatActivity);
+            if (activity == null) {
+                return true;
+            }
+            Field selField = getChatSelectedField(chatActivity);
+            if (selField == null) {
+                return true;
+            }
+            Object messageObject = selField.get(chatActivity);
+            if (messageObject == null || !ensureOwnerField(messageObject)) {
+                return true;
+            }
+            Object tlMsg = msgObjOwnerField.get(messageObject);
+            if (tlMsg == null) {
+                return true;
+            }
+            long[] meta = captureMessage(tlMsg);
+            if (meta == null) {
+                return true;
+            }
+            showVersionsDialog(activity, meta[0], (int) meta[1]);
+            return true;
+        } catch (Throwable t) {
+            VibeGramLog.warn("edithistory.handleOption", t);
+            return true;
+        }
+    }
+
     private static long[] captureMessage(Object tlMsg) {
         if (!ensureTlFields()) {
             return null;
@@ -383,7 +471,10 @@ public final class VibeGramEditHistory implements
             if (i > 0) {
                 sb.append("\n\n");
             }
-            sb.append("#").append(i + 1)
+            String label = i == 0
+                    ? VibeGramStrings.pick("Исходное", "Original")
+                    : VibeGramStrings.pick("Правка #" + i, "Edit #" + i);
+            sb.append(label)
                     .append(" · ")
                     .append(fmt.format(new Date(e.editedAt)))
                     .append('\n')
@@ -497,6 +588,77 @@ public final class VibeGramEditHistory implements
         } catch (Throwable t) {
             VibeGramLog.warn("edithistory.reflectPeerChannel", t);
         }
+    }
+
+    private static boolean ensureOwnerField(Object messageObject) {
+        if (msgObjOwnerField != null) {
+            return true;
+        }
+        try {
+            Field owner = messageObject.getClass().getDeclaredField("k");
+            owner.setAccessible(true);
+            msgObjOwnerField = owner;
+            return true;
+        } catch (Throwable t) {
+            VibeGramLog.warn("edithistory.reflectOwner", t);
+            return false;
+        }
+    }
+
+    private static Activity getChatActivity(Object chatActivity) {
+        try {
+            java.lang.reflect.Method m = chatGetActivityMethod;
+            if (m == null) {
+                m = chatActivity.getClass().getMethod("getParentActivity");
+                chatGetActivityMethod = m;
+            }
+            Object result = m.invoke(chatActivity);
+            return result instanceof Activity ? (Activity) result : null;
+        } catch (Throwable t) {
+            VibeGramLog.warn("edithistory.getActivity", t);
+            return null;
+        }
+    }
+
+    private static Field getChatSelectedField(Object chatActivity) {
+        Field f = chatSelectedObjField;
+        if (f != null) {
+            return f;
+        }
+        try {
+            f = chatActivity.getClass().getDeclaredField("v5");
+            f.setAccessible(true);
+            chatSelectedObjField = f;
+            return f;
+        } catch (Throwable t) {
+            VibeGramLog.warn("edithistory.reflectSelected", t);
+            return null;
+        }
+    }
+
+    private static int resolveHistoryIcon(Object chatActivity) {
+        if (cachedHistoryIconRes >= 0) {
+            return cachedHistoryIconRes;
+        }
+        int resolved = 0;
+        try {
+            Activity activity = getChatActivity(chatActivity);
+            if (activity != null && activity.getResources() != null) {
+                String pkg = activity.getPackageName();
+                String[] candidates = new String[] { "msg_log", "msg_edit", "msg_info" };
+                for (int i = 0; i < candidates.length; i++) {
+                    int id = activity.getResources().getIdentifier(candidates[i], "drawable", pkg);
+                    if (id != 0) {
+                        resolved = id;
+                        break;
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            VibeGramLog.warn("edithistory.resolveIcon", t);
+        }
+        cachedHistoryIconRes = resolved;
+        return resolved;
     }
 
     private static Field getAccessibleField(Class<?> cls, String name) throws NoSuchFieldException {
