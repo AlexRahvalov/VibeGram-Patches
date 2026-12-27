@@ -10,6 +10,7 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.vibegram.patches.settings.vibeGramSettingsPatch
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 
 /**
  * Records message text snapshots on new/edited updates and chat rendering,
@@ -75,26 +76,20 @@ val editHistoryPatch = patch(
             )
         }
 
-        val fillMenuMatch = fillMessageMenuFingerprint.matchAll(1..1).single()
-        val menuReturnIndices = fillMenuMatch.method.implementation!!.instructions
-            .mapIndexedNotNull { index, insn ->
-                if (insn.opcode == Opcode.RETURN_VOID) index else null
-            }
-            .sortedDescending()
-        check(menuReturnIndices.isNotEmpty()) { "No return-void found in Lvr1;->I6" }
-        for (retIdx in menuReturnIndices) {
-            fillMenuMatch.method.addInstructions(
-                retIdx,
-                """
-                    move-object/from16 v0, p0
-                    move-object/from16 v1, p1
-                    move-object/from16 v2, p3
-                    move-object/from16 v3, p4
-                    move-object/from16 v4, p2
-                    invoke-static {v0, v1, v2, v3, v4}, LVibeGramEditHistory;->addMessageMenuOption(Ljava/lang/Object;Ljava/lang/Object;Ljava/util/ArrayList;Ljava/util/ArrayList;Ljava/util/ArrayList;)V
-                """
-            )
-        }
+        val createMenuMatch = createMenuCallFingerprint.matchAll(1..1).single()
+        val callMatch = createMenuMatch.instructionMatches.first()
+        val callInsn = callMatch.instruction as FiveRegisterInstruction
+        val chatReg = callInsn.registerC
+        val msgReg = callInsn.registerD
+        val iconsReg = callInsn.registerE
+        val itemsReg = callInsn.registerF
+        val optionsReg = callInsn.registerG
+        createMenuMatch.method.addInstructions(
+            callMatch.index + 1,
+            """
+                invoke-static {v$chatReg, v$msgReg, v$itemsReg, v$optionsReg, v$iconsReg}, LVibeGramEditHistory;->addMessageMenuOption(Ljava/lang/Object;Ljava/lang/Object;Ljava/util/ArrayList;Ljava/util/ArrayList;Ljava/util/ArrayList;)V
+            """
+        )
 
         val processOptionMatch = processSelectedOptionFingerprint.matchAll(1..1).single()
         processOptionMatch.method.addInstructions(
@@ -165,24 +160,25 @@ private val editMeasureTimeFingerprint = Fingerprint(
     }
 )
 
-private val fillMessageMenuFingerprint = Fingerprint(
+private val createMenuCallFingerprint = Fingerprint(
     filters = listOf(
-        fieldAccess(
-            opcode = Opcode.IGET_OBJECT,
-            definingClass = "Ls07;",
-            name = "k",
-            type = "Lorg/telegram/tgnet/TLRPC\$Message;"
+        methodCall(
+            definingClass = "Lvr1;",
+            name = "I6",
+            parameters = listOf(
+                "Ls07;",
+                "Ljava/util/ArrayList;",
+                "Ljava/util/ArrayList;",
+                "Ljava/util/ArrayList;"
+            ),
+            returnType = "V"
         )
     ),
     custom = { method, classDef ->
         classDef.type == "Lvr1;" &&
-            method.name == "I6" &&
-            method.parameterTypes.size == 4 &&
-            method.parameterTypes[0].toString() == "Ls07;" &&
-            method.parameterTypes[1].toString() == "Ljava/util/ArrayList;" &&
-            method.parameterTypes[2].toString() == "Ljava/util/ArrayList;" &&
-            method.parameterTypes[3].toString() == "Ljava/util/ArrayList;" &&
-            method.returnType == "V"
+            method.name == "Y5" &&
+            method.parameterTypes.size == 8 &&
+            method.returnType == "Z"
     }
 )
 
