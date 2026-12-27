@@ -22,7 +22,7 @@ An independently developed, modular Morphe patch suite for Telegram Android (`or
 | **Custom API Credentials** | Off | — | Supplies custom `api_id` and `api_hash` locally as patcher options without embedding secrets in the bundle. |
 | **VibeGram Build Check** | Off | — | Metadata-only no-op patch used to verify `.mpp` packaging. |
 
-See [docs/CONTEXT.md](docs/CONTEXT.md) for verified readiness levels and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for technical details.
+See [docs/CONTEXT.md](docs/CONTEXT.md) for verified readiness levels, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for technical details, and [docs/VERSIONING.md](docs/VERSIONING.md) for the [SemVer 2.0.0](https://semver.org/) versioning policy.
 
 ## Installation (Morphe Manager)
 
