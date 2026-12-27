@@ -61,16 +61,20 @@ val amoledThemePatch = patch(
         )
 
         // Android 12-16 draws the cold-start splash screen from APK resources before
-        // Application/LaunchActivity code executes. Set Theme.TMessages.Start window
-        // and system bar backgrounds to pure black in styles.xml (and v31 splash attr).
+        // Application/LaunchActivity code executes. Telegram 13.4.6 stores the #1f2732
+        // dark start background (including android:windowSplashScreenBackground) in
+        // res/values-night-v29/styles.xml as well as res/values-night/styles.xml.
         listOf(
             "res/values/styles.xml" to false,
             "res/values-night/styles.xml" to false,
+            "res/values-v29/styles.xml" to true,
+            "res/values-night-v29/styles.xml" to true,
             "res/values-v31/styles.xml" to true,
             "res/values-night-v31/styles.xml" to true
         ).forEach { (path, includeSplashAttr) ->
             if (resourceFile(path).exists()) {
                 val updates = linkedMapOf(
+                    "android:colorBackground" to "@android:color/black",
                     "android:windowBackground" to "@android:color/black",
                     "android:statusBarColor" to "@android:color/black",
                     "android:navigationBarColor" to "@android:color/black"
