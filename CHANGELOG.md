@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-dev.9 (2026-12-27)
+
+### Added
+- Added an optional Keep alive in background toggle (off by default) backed by a minimal silent foreground service so Android keeps Telegram alive for local edit history capture.
+
 ## 1.1.0-dev.8 (2026-12-27)
 
 ### Changed
