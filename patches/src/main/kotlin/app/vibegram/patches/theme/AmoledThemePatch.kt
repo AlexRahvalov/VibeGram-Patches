@@ -6,12 +6,15 @@ import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
+import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.resourceFile
 import app.vibegram.patches.settings.vibeGramSettingsPatch
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import org.w3c.dom.Element
 
 /**
  * Applies a true-black AMOLED theme across Telegram, chat wallpapers (true #000000 canvas
@@ -45,6 +48,66 @@ val amoledThemePatch = patch(
                 invoke-static {p0}, LVibeGramAmoledTheme;->init(Landroid/content/Context;)V
             """
         )
+
+        // Override LaunchActivity cold-start window background to true black when AMOLED
+        // and dark theme (or system night mode before Theme loads) are active.
+        val launchCreateMatch = launchActivityOnCreateFingerprint.matchAll(1..1).single()
+        val setBgIndex = launchCreateMatch.instructionMatches.first().index + 1
+        launchCreateMatch.method.addInstructions(
+            setBgIndex,
+            """
+                invoke-static/range {p0 .. p0}, LVibeGramAmoledTheme;->applyDarkSplashWindow(Landroid/app/Activity;)V
+            """
+        )
+
+        // Android 12-16 draws the cold-start splash screen from APK resources before
+        // Application/LaunchActivity code executes. Telegram 13.4.6 stores the #1f2732
+        // dark start background (including android:windowSplashScreenBackground) in
+        // res/values-night-v29/styles.xml as well as res/values-night/styles.xml.
+        listOf(
+            "res/values/styles.xml" to false,
+            "res/values-night/styles.xml" to false,
+            "res/values-v29/styles.xml" to true,
+            "res/values-night-v29/styles.xml" to true,
+            "res/values-v31/styles.xml" to true,
+            "res/values-night-v31/styles.xml" to true
+        ).forEach { (path, includeSplashAttr) ->
+            if (resourceFile(path).exists()) {
+                val updates = linkedMapOf(
+                    "android:colorBackground" to "@android:color/black",
+                    "android:windowBackground" to "@android:color/black",
+                    "android:statusBarColor" to "@android:color/black",
+                    "android:navigationBarColor" to "@android:color/black"
+                )
+                if (includeSplashAttr) {
+                    updates["android:windowSplashScreenBackground"] = "@android:color/black"
+                }
+                document(path).use { doc ->
+                    val styles = doc.getElementsByTagName("style")
+                    for (i in 0 until styles.length) {
+                        val style = styles.item(i) as? Element ?: continue
+                        if (style.getAttribute("name") != "Theme.TMessages.Start") continue
+                        val items = style.getElementsByTagName("item")
+                        val existing = mutableMapOf<String, Element>()
+                        for (j in 0 until items.length) {
+                            val item = items.item(j) as? Element ?: continue
+                            existing[item.getAttribute("name")] = item
+                        }
+                        for ((attr, value) in updates) {
+                            val node = existing[attr]
+                            if (node != null) {
+                                node.textContent = value
+                            } else {
+                                val created = doc.createElement("item")
+                                created.setAttribute("name", attr)
+                                created.textContent = value
+                                style.appendChild(created)
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         val providerColorMatch = themeGetColorProviderFingerprint.matchAll(1..1).single()
         // Lhjb.w0(I, Ldjb;)I has regs=3, ins=2 (v0 local, p0=v1, p1=v2).
@@ -257,5 +320,22 @@ private val createDefaultWallpaperFingerprint = Fingerprint(
             method.name == "Y0" &&
             method.parameterTypes.map { it.toString() } == listOf("Z") &&
             method.returnType == "Landroid/graphics/drawable/Drawable;"
+    }
+)
+
+private val launchActivityOnCreateFingerprint = Fingerprint(
+    filters = listOf(
+        methodCall(
+            definingClass = "Landroid/view/Window;",
+            name = "setBackgroundDrawable",
+            parameters = listOf("Landroid/graphics/drawable/Drawable;"),
+            returnType = "V"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lorg/telegram/ui/LaunchActivity;" &&
+            method.name == "onCreate" &&
+            method.parameterTypes.map { it.toString() } == listOf("Landroid/os/Bundle;") &&
+            method.returnType == "V"
     }
 )

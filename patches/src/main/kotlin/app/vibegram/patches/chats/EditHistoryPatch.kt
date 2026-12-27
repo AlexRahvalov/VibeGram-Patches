@@ -6,11 +6,13 @@ import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
+import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.vibegram.patches.settings.vibeGramSettingsPatch
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import org.w3c.dom.Element
 
 /**
  * Records message text snapshots on new/edited updates and chat rendering,
@@ -19,6 +21,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
  *
  * Verified against Telegram Android org.telegram.messenger 13.4.6 (build 74211):
  * - Lx87;->Y3(ArrayList, ArrayList, ArrayList, Z, I)Z (MessagesController.processUpdateArray)
+ * - Lnb7;->m1(ArrayList, Z, Z, I, Z, I, J)V (MessagesStorage.putMessagesInternal — covers push/sync/getDifference)
  * - Lf92;->X2(Ls07;)V (ChatMessageCell.measureTime)
  * - Lvr1;->I6(Ls07;, icons, items, options)V (ChatActivity.fillMessageMenu)
  * - Lvr1;->Ta(I)V (ChatActivity.processSelectedOption)
@@ -55,6 +58,17 @@ val editHistoryPatch = patch(
             """
                 move-object/from16 v0, p1
                 invoke-static {v0}, LVibeGramEditHistory;->observeUpdates(Ljava/util/ArrayList;)V
+            """
+        )
+
+        // Hook MessagesStorage.putMessagesInternal so messages arriving via background
+        // push wake-ups, getDifference, or getChannelDifference are also snapshotted.
+        val putMessagesMatch = editPutMessagesFingerprint.matchAll(1..1).single()
+        putMessagesMatch.method.addInstructions(
+            0,
+            """
+                move-object/from16 v0, p1
+                invoke-static {v0}, LVibeGramEditHistory;->observeMessages(Ljava/util/ArrayList;)V
             """
         )
 
@@ -104,6 +118,59 @@ val editHistoryPatch = patch(
                 :vg_eh_default_option
             """
         )
+
+        // Allow the optional "Background mode" action and optional keep-alive foreground
+        // service in VibeGram Settings to keep the process alive for edit history capture.
+        document("AndroidManifest.xml").use { doc ->
+            val manifest = doc.documentElement
+            val permissions = listOf(
+                "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+                "android.permission.FOREGROUND_SERVICE",
+                "android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
+            )
+            val existingPerms = doc.getElementsByTagName("uses-permission")
+            val presentPerms = mutableSetOf<String>()
+            for (i in 0 until existingPerms.length) {
+                val node = existingPerms.item(i) as? Element ?: continue
+                presentPerms.add(node.getAttribute("android:name"))
+            }
+            for (perm in permissions) {
+                if (perm !in presentPerms) {
+                    val el = doc.createElement("uses-permission")
+                    el.setAttribute("android:name", perm)
+                    manifest.appendChild(el)
+                }
+            }
+
+            val apps = doc.getElementsByTagName("application")
+            val appEl = if (apps.length > 0) apps.item(0) as? Element else null
+            if (appEl != null) {
+                val serviceName = "VibeGramKeepAliveService"
+                val services = appEl.getElementsByTagName("service")
+                var hasService = false
+                for (i in 0 until services.length) {
+                    val s = services.item(i) as? Element ?: continue
+                    if (s.getAttribute("android:name") == serviceName) {
+                        hasService = true
+                        break
+                    }
+                }
+                if (!hasService) {
+                    val svc = doc.createElement("service")
+                    svc.setAttribute("android:name", serviceName)
+                    svc.setAttribute("android:exported", "false")
+                    svc.setAttribute("android:foregroundServiceType", "specialUse")
+                    val prop = doc.createElement("property")
+                    prop.setAttribute("android:name", "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE")
+                    prop.setAttribute(
+                        "android:value",
+                        "Optional user-enabled background service for local edit history capture"
+                    )
+                    svc.appendChild(prop)
+                    appEl.appendChild(svc)
+                }
+            }
+        }
     }
 }
 
@@ -138,6 +205,31 @@ private val editProcessUpdateArrayFingerprint = Fingerprint(
             method.name == "Y3" &&
             method.parameterTypes.size == 5 &&
             method.returnType == "Z"
+    }
+)
+
+private val editPutMessagesFingerprint = Fingerprint(
+    filters = listOf(
+        methodCall(
+            definingClass = "Lnb7;",
+            name = "h1",
+            parameters = listOf("Ljava/util/ArrayList;", "Z"),
+            returnType = "V"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lnb7;" &&
+            method.name == "m1" &&
+            method.parameterTypes.map { it.toString() } == listOf(
+                "Ljava/util/ArrayList;",
+                "Z",
+                "Z",
+                "I",
+                "Z",
+                "I",
+                "J"
+            ) &&
+            method.returnType == "V"
     }
 )
 

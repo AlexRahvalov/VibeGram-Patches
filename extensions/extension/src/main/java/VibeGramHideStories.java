@@ -64,6 +64,10 @@ public final class VibeGramHideStories implements
         return enabled;
     }
 
+    public static boolean filterBool(boolean original) {
+        return !enabled && original;
+    }
+
     @Override
     public void onToggle(Context context, boolean newValue) {
         enabled = newValue;

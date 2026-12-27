@@ -205,20 +205,123 @@ public final class VibeGramAntiDelete implements
     /**
      * Called at the top of Lnb7.R0 (MessagesStorage.markMessagesAsDeletedInternal).
      * Records positive message IDs (skipping Secret Chats / local negative IDs) and removes
-     * them from the deletion list. Returns true if nothing remains to delete.
+     * them from the deletion list. Messages already marked as deleted (🗑) are allowed to be
+     * removed when the user explicitly deletes them again.
+     * Returns true if nothing remains to delete.
      */
     @SuppressWarnings("unchecked")
     public static boolean shouldSkipLocalDelete(int mode, long channelId, ArrayList<?> mids) {
-        if (!enabled || mode != 0 || mids == null || mids.isEmpty()) {
+        if (!enabled || mids == null || mids.isEmpty()) {
             return false;
         }
         try {
             ArrayList<Integer> intMids = (ArrayList<Integer>) mids;
-            recordAndFilterIds(channelId, intMids);
+            if (mode != 0) {
+                // Local-only delete: clean up any preserved 🗑 markers being removed.
+                removeAlreadyDeletedMarkers(channelId, intMids);
+                return false;
+            }
+            recordAndFilterIds(channelId, intMids, true);
             return intMids.isEmpty();
         } catch (Throwable t) {
             VibeGramLog.warn("antidelete.shouldSkipLocal", t);
             return false;
+        }
+    }
+
+    /**
+     * Called in Lx87.Z before serializing/sending TL_channels_deleteMessages.
+     * Strips message IDs that were already deleted by the sender and preserved locally
+     * so Telegram's server does not reject the RPC with MESSAGE_ID_INVALID.
+     * Returns true if no IDs remain to send to the server.
+     */
+    @SuppressWarnings("unchecked")
+    public static boolean prepareServerDeleteChannel(Object req) {
+        if (!enabled || req == null) {
+            return false;
+        }
+        try {
+            Field idField = req.getClass().getField("id");
+            ArrayList<Integer> ids = (ArrayList<Integer>) idField.get(req);
+            if (ids == null || ids.isEmpty()) {
+                return false;
+            }
+            long channelId = 0L;
+            try {
+                Field chField = req.getClass().getField("channel");
+                Object inputChannel = chField.get(req);
+                if (inputChannel != null) {
+                    Field cidField = inputChannel.getClass().getField("channel_id");
+                    channelId = cidField.getLong(inputChannel);
+                }
+            } catch (Throwable t) {
+                VibeGramLog.warn("antidelete.serverDeleteChannelId", t);
+            }
+            return stripAlreadyDeletedForServer(channelId, ids);
+        } catch (Throwable t) {
+            VibeGramLog.warn("antidelete.prepareServerDeleteChannel", t);
+            return false;
+        }
+    }
+
+    /**
+     * Called in Lx87.Z before serializing/sending TL_messages_deleteMessages.
+     * Strips message IDs that were already deleted by the sender and preserved locally
+     * so Telegram's server does not reject the RPC with MESSAGE_ID_INVALID.
+     * Returns true if no IDs remain to send to the server.
+     */
+    @SuppressWarnings("unchecked")
+    public static boolean prepareServerDeleteMessages(Object req) {
+        if (!enabled || req == null) {
+            return false;
+        }
+        try {
+            Field idField = req.getClass().getField("id");
+            ArrayList<Integer> ids = (ArrayList<Integer>) idField.get(req);
+            if (ids == null || ids.isEmpty()) {
+                return false;
+            }
+            return stripAlreadyDeletedForServer(0L, ids);
+        } catch (Throwable t) {
+            VibeGramLog.warn("antidelete.prepareServerDeleteMessages", t);
+            return false;
+        }
+    }
+
+    private static boolean stripAlreadyDeletedForServer(long channelId, ArrayList<Integer> ids) {
+        List<Integer> stripped = null;
+        Iterator<Integer> it = ids.iterator();
+        while (it.hasNext()) {
+            Integer idObj = it.next();
+            if (idObj != null && idObj.intValue() > 0
+                    && VibeGramAntiDeleteStore.isDeleted(channelId, idObj.intValue())) {
+                if (stripped == null) {
+                    stripped = new ArrayList<Integer>();
+                }
+                stripped.add(idObj);
+                it.remove();
+            }
+        }
+        if (stripped != null && !stripped.isEmpty()) {
+            VibeGramAntiDeleteStore.removeDeleted(channelId, stripped);
+        }
+        return ids.isEmpty();
+    }
+
+    private static void removeAlreadyDeletedMarkers(long channelId, ArrayList<Integer> mids) {
+        List<Integer> toRemove = null;
+        for (int i = 0; i < mids.size(); i++) {
+            Integer idObj = mids.get(i);
+            if (idObj != null && idObj.intValue() > 0
+                    && VibeGramAntiDeleteStore.isDeleted(channelId, idObj.intValue())) {
+                if (toRemove == null) {
+                    toRemove = new ArrayList<Integer>();
+                }
+                toRemove.add(idObj);
+            }
+        }
+        if (toRemove != null && !toRemove.isEmpty()) {
+            VibeGramAntiDeleteStore.removeDeleted(channelId, toRemove);
         }
     }
 
@@ -286,17 +389,37 @@ public final class VibeGramAntiDelete implements
     }
 
     private static void recordAndFilterIds(long channelId, ArrayList<Integer> mids) {
+        recordAndFilterIds(channelId, mids, false);
+    }
+
+    private static void recordAndFilterIds(
+            long channelId,
+            ArrayList<Integer> mids,
+            boolean allowAlreadyDeleted
+    ) {
         List<Integer> kept = null;
+        List<Integer> removed = null;
         Iterator<Integer> it = mids.iterator();
         while (it.hasNext()) {
             Integer idObj = it.next();
             if (idObj != null && idObj.intValue() > 0) {
+                if (allowAlreadyDeleted
+                        && VibeGramAntiDeleteStore.isDeleted(channelId, idObj.intValue())) {
+                    if (removed == null) {
+                        removed = new ArrayList<Integer>();
+                    }
+                    removed.add(idObj);
+                    continue;
+                }
                 if (kept == null) {
                     kept = new ArrayList<Integer>();
                 }
                 kept.add(idObj);
                 it.remove();
             }
+        }
+        if (removed != null && !removed.isEmpty()) {
+            VibeGramAntiDeleteStore.removeDeleted(channelId, removed);
         }
         if (kept != null && !kept.isEmpty()) {
             VibeGramAntiDeleteStore.recordDeleted(channelId, kept);

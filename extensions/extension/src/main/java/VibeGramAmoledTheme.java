@@ -1,7 +1,11 @@
+import android.app.Activity;
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.util.SparseArray;
+import android.view.Window;
 import app.vibegram.extension.settings.VibeGramDiagnostics;
 import app.vibegram.extension.settings.VibeGramLog;
 import app.vibegram.extension.settings.VibeGramSettingItem;
@@ -176,6 +180,42 @@ public final class VibeGramAmoledTheme implements
             return 0;
         }
         return isDark(provider, current) ? SECTION_CARD : 0;
+    }
+
+    /**
+     * Paints the LaunchActivity window, status bar, and navigation bar pure #000000
+     * during cold start when AMOLED is enabled and a dark Telegram theme (or system
+     * night mode fallback before Theme initializes) is active.
+     */
+    public static void applyDarkSplashWindow(Activity activity) {
+        if (!enabled || activity == null) {
+            return;
+        }
+        try {
+            boolean dark = isCurrentTelegramThemeDark();
+            if (!dark) {
+                gjb current = hjb.I;
+                if (current == null) {
+                    int nightMask = activity.getResources().getConfiguration().uiMode
+                            & Configuration.UI_MODE_NIGHT_MASK;
+                    dark = nightMask == Configuration.UI_MODE_NIGHT_YES;
+                }
+            }
+            if (!dark) {
+                return;
+            }
+            Window window = activity.getWindow();
+            if (window == null) {
+                return;
+            }
+            window.setBackgroundDrawable(new ColorDrawable(PURE_BLACK));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                window.setStatusBarColor(PURE_BLACK);
+                window.setNavigationBarColor(PURE_BLACK);
+            }
+        } catch (Throwable t) {
+            VibeGramLog.warn("amoled.applyDarkSplash", t);
+        }
     }
 
     /**

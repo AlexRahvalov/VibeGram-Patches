@@ -1,5 +1,10 @@
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import app.vibegram.extension.settings.VibeGramDiagnostics;
@@ -28,13 +33,12 @@ public final class VibeGramEditHistory implements
         VibeGramSettingsRegistry.ResetListener,
         VibeGramSettingsRegistry.DiagnosticProvider {
     public static final String PREF_KEY = "edit_history_enabled";
-    private static final String ACTION_VIEW_KEY = "edit_history_view";
+    public static final String PREF_KEEP_ALIVE_KEY = "edit_history_keep_alive";
     private static final String ACTION_CLEAR_KEY = "edit_history_clear";
+    private static final String ACTION_BATTERY_KEY = "edit_history_battery_mode";
     private static final int OPTION_EDIT_HISTORY = 915001;
     private static final boolean DEFAULT_ENABLED = false;
-    private static final String EDITED_PREFIX = "\u270E ";
-    private static final int MAX_PREVIEW_LEN = 48;
-    private static final int MAX_RECENT_LIST = 25;
+    private static final boolean DEFAULT_KEEP_ALIVE = false;
 
     private static final VibeGramEditHistory INSTANCE = new VibeGramEditHistory();
 
@@ -49,6 +53,7 @@ public final class VibeGramEditHistory implements
 
     private static volatile boolean initialized;
     private static volatile boolean enabled = DEFAULT_ENABLED;
+    private static volatile boolean keepAlive = DEFAULT_KEEP_ALIVE;
 
     private static volatile Field newMsgField;
     private static volatile Field newChMsgField;
@@ -72,6 +77,7 @@ public final class VibeGramEditHistory implements
     private static volatile Field themeTimePaintField;
     private static volatile Field chatSelectedObjField;
     private static volatile java.lang.reflect.Method chatGetActivityMethod;
+    private static volatile java.lang.reflect.Method chatPresentFragmentMethod;
     private static volatile int cachedHistoryIconRes = -1;
 
     private VibeGramEditHistory() {
@@ -84,7 +90,11 @@ public final class VibeGramEditHistory implements
         initialized = true;
         VibeGramLocale.install();
         enabled = VibeGramSettingsStore.getBoolean(context, PREF_KEY, DEFAULT_ENABLED);
+        keepAlive = enabled && VibeGramSettingsStore.getBoolean(context, PREF_KEEP_ALIVE_KEY, DEFAULT_KEEP_ALIVE);
         VibeGramEditHistoryStore.init(context);
+        if (keepAlive) {
+            VibeGramKeepAliveService.start(context);
+        }
 
         VibeGramSettingsRegistry.registerPatchModule("edit_history");
         VibeGramSettingsRegistry.registerResetListener(INSTANCE);
@@ -97,8 +107,8 @@ public final class VibeGramEditHistory implements
                 40,
                 VibeGramStrings.text("История правок", "Edit history"),
                 VibeGramStrings.text(
-                        "Локально сохраняет предыдущие версии изменённых сообщений в обычных чатах и каналах и помечает их значком ✎. Секретные чаты не затрагиваются.",
-                        "Locally saves previous versions of edited messages in regular chats and channels and marks them with a ✎ icon. Secret Chats are unaffected."
+                        "Локально сохраняет предыдущие версии изменённых сообщений в обычных чатах и каналах. Открывайте их через пункт «История» в меню сообщения. Секретные чаты не затрагиваются.",
+                        "Locally saves previous versions of edited messages in regular chats and channels. Open them from the History item in the message menu. Secret Chats are unaffected."
                 ),
                 VibeGramSettingItem.toggle(
                         PREF_KEY,
@@ -117,31 +127,60 @@ public final class VibeGramEditHistory implements
                 40,
                 VibeGramStrings.text("История правок", "Edit history"),
                 null,
-                VibeGramSettingItem.action(
-                        ACTION_VIEW_KEY,
+                VibeGramSettingItem.toggle(
+                        PREF_KEEP_ALIVE_KEY,
                         VibeGramStrings.text(
-                                "Просмотреть правки",
-                                "View recent edits"
+                                "Удерживать в фоне",
+                                "Keep alive in background"
+                        ),
+                        DEFAULT_KEEP_ALIVE,
+                        new VibeGramSettingItem.OnToggleListener() {
+                            @Override
+                            public void onToggle(Context ctx, boolean newValue) {
+                                keepAlive = enabled && newValue;
+                                if (keepAlive) {
+                                    VibeGramKeepAliveService.start(ctx);
+                                } else {
+                                    VibeGramKeepAliveService.stop(ctx);
+                                }
+                            }
+                        }
+                )
+        );
+
+        VibeGramSettingsRegistry.registerSectionItem(
+                VibeGramSettingsRegistry.CATEGORY_CHATS,
+                "vibegram_content_edits",
+                40,
+                VibeGramStrings.text("История правок", "Edit history"),
+                null,
+                VibeGramSettingItem.action(
+                        ACTION_BATTERY_KEY,
+                        VibeGramStrings.text(
+                                "Работа в фоне (батарея)",
+                                "Background mode (battery)"
                         ),
                         new VibeGramSettingItem.ValueProvider() {
                             @Override
                             public CharSequence getValue(Context ctx) {
-                                int count = VibeGramEditHistoryStore.getEditedMessageCount();
-                                return count > 0
-                                        ? String.valueOf(count)
-                                        : VibeGramStrings.pick("Пусто", "Empty");
+                                return isIgnoringBatteryOptimizations(ctx)
+                                        ? VibeGramStrings.pick("Без ограничений", "Unrestricted")
+                                        : VibeGramStrings.pick("Ограничено", "Restricted");
                             }
                         },
                         new VibeGramSettingItem.VisibilityProvider() {
                             @Override
                             public boolean isVisible(Context ctx) {
-                                return enabled || VibeGramEditHistoryStore.getEditedMessageCount() > 0;
+                                return Build.VERSION.SDK_INT >= Build.VERSION_CODES.M;
                             }
                         },
                         new VibeGramSettingItem.OnActionClickListener() {
                             @Override
                             public void onClick(Context ctx, Runnable refreshList) {
-                                showRecentEditsDialog();
+                                requestUnrestrictedBattery(ctx);
+                                if (refreshList != null) {
+                                    refreshList.run();
+                                }
                             }
                         }
                 )
@@ -213,6 +252,31 @@ public final class VibeGramEditHistory implements
     }
 
     /**
+     * Called at the top of Lnb7.m1 (MessagesStorage.putMessagesInternal).
+     * Captures text snapshots for messages arriving via background push wake-ups,
+     * getDifference, getChannelDifference, and normal history persistence.
+     */
+    public static void observeMessages(ArrayList<?> messages) {
+        if (!enabled || messages == null || messages.isEmpty()) {
+            return;
+        }
+        try {
+            if (!ensureTlFields()) {
+                return;
+            }
+            int size = messages.size();
+            for (int i = 0; i < size; i++) {
+                Object msg = messages.get(i);
+                if (msg != null) {
+                    captureMessage(msg);
+                }
+            }
+        } catch (Throwable t) {
+            VibeGramLog.warn("edithistory.observeMessages", t);
+        }
+    }
+
+    /**
      * Called at the top of Lx87.Y3 (MessagesController.processUpdateArray).
      * Captures text snapshots from new and edited message updates.
      */
@@ -249,53 +313,19 @@ public final class VibeGramEditHistory implements
 
     /**
      * Called before return-void in Lf92.X2 (ChatMessageCell.measureTime).
-     * Captures the currently displayed text snapshot and prepends a ✎ indicator
-     * when at least two versions exist for the message.
+     * Captures the currently displayed message snapshot for edit history tracking.
      */
     public static void onMeasureTime(Object cell, Object messageObject) {
         if (!enabled || cell == null || messageObject == null) {
             return;
         }
         try {
-            if (!ensureUiFields(cell, messageObject)) {
+            if (!ensureOwnerField(messageObject)) {
                 return;
             }
             Object tlMsg = msgObjOwnerField.get(messageObject);
-            if (tlMsg == null) {
-                return;
-            }
-            long[] meta = captureMessage(tlMsg);
-            if (meta == null) {
-                return;
-            }
-            long channelId = meta[0];
-            int msgId = (int) meta[1];
-            if (!VibeGramEditHistoryStore.hasHistory(channelId, msgId)) {
-                return;
-            }
-            CharSequence current = (CharSequence) cellTimeStringField.get(cell);
-            if (current == null || current.length() == 0) {
-                return;
-            }
-            if (current.toString().contains(EDITED_PREFIX)) {
-                return;
-            }
-            CharSequence updated = TextUtils.concat(EDITED_PREFIX, current);
-            cellTimeStringField.set(cell, updated);
-
-            int extraWidth = 0;
-            if (themeTimePaintField != null) {
-                TextPaint paint = (TextPaint) themeTimePaintField.get(null);
-                if (paint != null) {
-                    extraWidth = (int) Math.ceil(paint.measureText(EDITED_PREFIX));
-                }
-            }
-            if (extraWidth > 0) {
-                cellTimeWidthField.setInt(cell, cellTimeWidthField.getInt(cell) + extraWidth);
-                cellTimeTextWidthField.setInt(
-                        cell,
-                        cellTimeTextWidthField.getInt(cell) + extraWidth
-                );
+            if (tlMsg != null) {
+                captureMessage(tlMsg);
             }
         } catch (Throwable t) {
             VibeGramLog.warn("edithistory.onMeasureTime", t);
@@ -339,10 +369,21 @@ public final class VibeGramEditHistory implements
             if (options.contains(OPTION_EDIT_HISTORY)) {
                 return;
             }
-            items.add(VibeGramStrings.pick("История изменений", "Edit history"));
-            options.add(OPTION_EDIT_HISTORY);
-            if (icons != null) {
-                icons.add(resolveHistoryIcon(chatActivity));
+            String label = VibeGramStrings.pick("История", "History");
+            int iconRes = resolveHistoryIcon(chatActivity);
+            int insertIdx = findMenuInsertIndex(items);
+            if (insertIdx >= 0 && insertIdx <= items.size() && insertIdx <= options.size()) {
+                items.add(insertIdx, label);
+                options.add(insertIdx, OPTION_EDIT_HISTORY);
+                if (icons != null && insertIdx <= icons.size()) {
+                    icons.add(insertIdx, iconRes);
+                }
+            } else {
+                items.add(label);
+                options.add(OPTION_EDIT_HISTORY);
+                if (icons != null) {
+                    icons.add(iconRes);
+                }
             }
         } catch (Throwable t) {
             VibeGramLog.warn("edithistory.addMenuOption", t);
@@ -378,7 +419,9 @@ public final class VibeGramEditHistory implements
             if (meta == null) {
                 return true;
             }
-            showVersionsDialog(activity, meta[0], (int) meta[1]);
+            if (!openHistoryScreen(chatActivity, meta[0], (int) meta[1])) {
+                showVersionsDialog(activity, meta[0], (int) meta[1]);
+            }
             return true;
         } catch (Throwable t) {
             VibeGramLog.warn("edithistory.handleOption", t);
@@ -422,40 +465,84 @@ public final class VibeGramEditHistory implements
         }
     }
 
-    private static void showRecentEditsDialog() {
-        final Activity activity = VibeGramSettingsRegistry.getHostActivity();
-        if (activity == null) {
-            return;
-        }
-        final List<VibeGramEditHistoryStore.EditedMessageSummary> items =
-                VibeGramEditHistoryStore.getRecentEditedMessages(MAX_RECENT_LIST);
-        if (items.isEmpty()) {
-            return;
-        }
-        CharSequence[] labels = new CharSequence[items.size()];
-        for (int i = 0; i < items.size(); i++) {
-            VibeGramEditHistoryStore.EditedMessageSummary s = items.get(i);
-            String preview = s.latestText != null ? s.latestText.replace('\n', ' ') : "";
-            if (preview.length() > MAX_PREVIEW_LEN) {
-                preview = preview.substring(0, MAX_PREVIEW_LEN) + "…";
+    private static boolean openHistoryScreen(Object chatActivity, long channelId, int msgId) {
+        try {
+            java.lang.reflect.Method m = chatPresentFragmentMethod;
+            if (m == null) {
+                m = chatActivity.getClass().getMethod(
+                        "presentFragment",
+                        org.telegram.ui.ActionBar.e.class
+                );
+                chatPresentFragmentMethod = m;
             }
-            labels[i] = "[" + s.versionCount + "] " + preview;
+            VibeGramEditHistoryScreen screen = new VibeGramEditHistoryScreen(channelId, msgId);
+            Object res = m.invoke(chatActivity, screen);
+            return !(res instanceof Boolean) || ((Boolean) res).booleanValue();
+        } catch (Throwable t) {
+            VibeGramLog.warn("edithistory.openScreen", t);
+            return false;
         }
-        VibeGramDialogs.showChoiceList(
-                activity,
-                VibeGramStrings.pick("Последние правки", "Recent edits"),
-                labels,
-                new VibeGramDialogs.ChoiceCallback() {
-                    @Override
-                    public void onSelected(int index) {
-                        if (index < 0 || index >= items.size()) {
-                            return;
-                        }
-                        VibeGramEditHistoryStore.EditedMessageSummary s = items.get(index);
-                        showVersionsDialog(activity, s.channelId, s.msgId);
-                    }
+    }
+
+    private static boolean isIgnoringBatteryOptimizations(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || context == null) {
+            return true;
+        }
+        try {
+            PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(context.getPackageName());
+        } catch (Throwable t) {
+            VibeGramLog.warn("edithistory.batteryCheck", t);
+            return false;
+        }
+    }
+
+    private static void requestUnrestrictedBattery(Context context) {
+        Activity activity = VibeGramSettingsRegistry.getHostActivity();
+        Context target = activity != null ? activity : context;
+        if (target == null) {
+            return;
+        }
+        String pkg = target.getPackageName();
+        boolean ignoring = isIgnoringBatteryOptimizations(target);
+
+        if (!ignoring && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                intent.setData(Uri.parse("package:" + pkg));
+                if (activity == null) {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 }
-        );
+                target.startActivity(intent);
+                return;
+            } catch (Throwable t) {
+                VibeGramLog.warn("edithistory.batteryRequest", t);
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !ignoring) {
+            try {
+                Intent listIntent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                if (activity == null) {
+                    listIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                }
+                target.startActivity(listIntent);
+                return;
+            } catch (Throwable t) {
+                VibeGramLog.warn("edithistory.batteryList", t);
+            }
+        }
+
+        try {
+            Intent details = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            details.setData(Uri.parse("package:" + pkg));
+            if (activity == null) {
+                details.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            }
+            target.startActivity(details);
+        } catch (Throwable t) {
+            VibeGramLog.warn("edithistory.appDetails", t);
+        }
     }
 
     private static void showVersionsDialog(Activity activity, long channelId, int msgId) {
@@ -636,6 +723,25 @@ public final class VibeGramEditHistory implements
         }
     }
 
+    private static int findMenuInsertIndex(ArrayList items) {
+        if (items == null) {
+            return -1;
+        }
+        int size = items.size();
+        for (int i = 0; i < size; i++) {
+            Object raw = items.get(i);
+            if (raw == null) {
+                continue;
+            }
+            String text = raw.toString().toLowerCase(Locale.ROOT);
+            if (text.contains("удал") || text.contains("delete")
+                    || text.contains("пожал") || text.contains("report")) {
+                return i;
+            }
+        }
+        return size;
+    }
+
     private static int resolveHistoryIcon(Object chatActivity) {
         if (cachedHistoryIconRes >= 0) {
             return cachedHistoryIconRes;
@@ -677,11 +783,18 @@ public final class VibeGramEditHistory implements
     @Override
     public void onToggle(Context context, boolean newValue) {
         enabled = newValue;
+        if (!newValue && keepAlive) {
+            keepAlive = false;
+            VibeGramSettingsStore.setBoolean(context, PREF_KEEP_ALIVE_KEY, false);
+            VibeGramKeepAliveService.stop(context);
+        }
     }
 
     @Override
     public void onReset(Context context) {
         enabled = DEFAULT_ENABLED;
+        keepAlive = DEFAULT_KEEP_ALIVE;
+        VibeGramKeepAliveService.stop(context);
         VibeGramEditHistoryStore.clearAll(context);
     }
 
