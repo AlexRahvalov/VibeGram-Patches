@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.2-dev.2 (2026-12-27)
+
+### Fixed
+- Diagnostic build for Edit history context menu item.
+
 ## 1.6.2-dev.1 (2026-12-27)
 
 ### Fixed
