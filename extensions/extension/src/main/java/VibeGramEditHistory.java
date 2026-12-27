@@ -28,10 +28,12 @@ public final class VibeGramEditHistory implements
         VibeGramSettingsRegistry.ResetListener,
         VibeGramSettingsRegistry.DiagnosticProvider {
     public static final String PREF_KEY = "edit_history_enabled";
+    public static final String PREF_BADGE_KEY = "edit_history_show_badge";
     private static final String ACTION_VIEW_KEY = "edit_history_view";
     private static final String ACTION_CLEAR_KEY = "edit_history_clear";
     private static final int OPTION_EDIT_HISTORY = 915001;
     private static final boolean DEFAULT_ENABLED = false;
+    private static final boolean DEFAULT_SHOW_BADGE = false;
     private static final String EDITED_PREFIX = "\u270E ";
     private static final int MAX_PREVIEW_LEN = 48;
     private static final int MAX_RECENT_LIST = 25;
@@ -49,6 +51,7 @@ public final class VibeGramEditHistory implements
 
     private static volatile boolean initialized;
     private static volatile boolean enabled = DEFAULT_ENABLED;
+    private static volatile boolean showBadge = DEFAULT_SHOW_BADGE;
 
     private static volatile Field newMsgField;
     private static volatile Field newChMsgField;
@@ -72,6 +75,7 @@ public final class VibeGramEditHistory implements
     private static volatile Field themeTimePaintField;
     private static volatile Field chatSelectedObjField;
     private static volatile java.lang.reflect.Method chatGetActivityMethod;
+    private static volatile java.lang.reflect.Method chatPresentFragmentMethod;
     private static volatile int cachedHistoryIconRes = -1;
 
     private VibeGramEditHistory() {
@@ -84,6 +88,7 @@ public final class VibeGramEditHistory implements
         initialized = true;
         VibeGramLocale.install();
         enabled = VibeGramSettingsStore.getBoolean(context, PREF_KEY, DEFAULT_ENABLED);
+        showBadge = VibeGramSettingsStore.getBoolean(context, PREF_BADGE_KEY, DEFAULT_SHOW_BADGE);
         VibeGramEditHistoryStore.init(context);
 
         VibeGramSettingsRegistry.registerPatchModule("edit_history");
@@ -97,8 +102,8 @@ public final class VibeGramEditHistory implements
                 40,
                 VibeGramStrings.text("История правок", "Edit history"),
                 VibeGramStrings.text(
-                        "Локально сохраняет предыдущие версии изменённых сообщений в обычных чатах и каналах и помечает их значком ✎. Секретные чаты не затрагиваются.",
-                        "Locally saves previous versions of edited messages in regular chats and channels and marks them with a ✎ icon. Secret Chats are unaffected."
+                        "Локально сохраняет предыдущие версии изменённых сообщений в обычных чатах и каналах. Открывайте их через пункт «История» в меню сообщения. Секретные чаты не затрагиваются.",
+                        "Locally saves previous versions of edited messages in regular chats and channels. Open them from the History item in the message menu. Secret Chats are unaffected."
                 ),
                 VibeGramSettingItem.toggle(
                         PREF_KEY,
@@ -108,6 +113,28 @@ public final class VibeGramEditHistory implements
                         ),
                         DEFAULT_ENABLED,
                         INSTANCE
+                )
+        );
+
+        VibeGramSettingsRegistry.registerSectionItem(
+                VibeGramSettingsRegistry.CATEGORY_CHATS,
+                "vibegram_content_edits",
+                40,
+                VibeGramStrings.text("История правок", "Edit history"),
+                null,
+                VibeGramSettingItem.toggle(
+                        PREF_BADGE_KEY,
+                        VibeGramStrings.text(
+                                "Показывать значок ✎ в чате",
+                                "Show ✎ icon in chat"
+                        ),
+                        DEFAULT_SHOW_BADGE,
+                        new VibeGramSettingItem.OnToggleListener() {
+                            @Override
+                            public void onToggle(Context ctx, boolean newValue) {
+                                showBadge = newValue;
+                            }
+                        }
                 )
         );
 
@@ -270,7 +297,7 @@ public final class VibeGramEditHistory implements
             }
             long channelId = meta[0];
             int msgId = (int) meta[1];
-            if (!VibeGramEditHistoryStore.hasHistory(channelId, msgId)) {
+            if (!showBadge || !VibeGramEditHistoryStore.hasHistory(channelId, msgId)) {
                 return;
             }
             CharSequence current = (CharSequence) cellTimeStringField.get(cell);
@@ -333,13 +360,13 @@ public final class VibeGramEditHistory implements
             }
             long channelId = meta[0];
             int msgId = (int) meta[1];
-            if (!VibeGramEditHistoryStore.hasHistory(channelId, msgId)) {
+            if (!showBadge || !VibeGramEditHistoryStore.hasHistory(channelId, msgId)) {
                 return;
             }
             if (options.contains(OPTION_EDIT_HISTORY)) {
                 return;
             }
-            items.add(VibeGramStrings.pick("История изменений", "Edit history"));
+            items.add(VibeGramStrings.pick("История", "History"));
             options.add(OPTION_EDIT_HISTORY);
             if (icons != null) {
                 icons.add(resolveHistoryIcon(chatActivity));
@@ -378,7 +405,9 @@ public final class VibeGramEditHistory implements
             if (meta == null) {
                 return true;
             }
-            showVersionsDialog(activity, meta[0], (int) meta[1]);
+            if (!openHistoryScreen(chatActivity, meta[0], (int) meta[1])) {
+                showVersionsDialog(activity, meta[0], (int) meta[1]);
+            }
             return true;
         } catch (Throwable t) {
             VibeGramLog.warn("edithistory.handleOption", t);
@@ -456,6 +485,25 @@ public final class VibeGramEditHistory implements
                     }
                 }
         );
+    }
+
+    private static boolean openHistoryScreen(Object chatActivity, long channelId, int msgId) {
+        try {
+            java.lang.reflect.Method m = chatPresentFragmentMethod;
+            if (m == null) {
+                m = chatActivity.getClass().getMethod(
+                        "presentFragment",
+                        org.telegram.ui.ActionBar.e.class
+                );
+                chatPresentFragmentMethod = m;
+            }
+            VibeGramEditHistoryScreen screen = new VibeGramEditHistoryScreen(channelId, msgId);
+            Object res = m.invoke(chatActivity, screen);
+            return !(res instanceof Boolean) || ((Boolean) res).booleanValue();
+        } catch (Throwable t) {
+            VibeGramLog.warn("edithistory.openScreen", t);
+            return false;
+        }
     }
 
     private static void showVersionsDialog(Activity activity, long channelId, int msgId) {
@@ -682,6 +730,7 @@ public final class VibeGramEditHistory implements
     @Override
     public void onReset(Context context) {
         enabled = DEFAULT_ENABLED;
+        showBadge = DEFAULT_SHOW_BADGE;
         VibeGramEditHistoryStore.clearAll(context);
     }
 
