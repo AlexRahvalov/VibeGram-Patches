@@ -10,6 +10,8 @@ import app.morphe.patcher.patch.patch
 import app.vibegram.patches.settings.vibeGramSettingsPatch
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 /**
  * Hides the Stories shelf in Chats and story rings on avatars, controlled by
@@ -23,7 +25,10 @@ import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
  * - Lp1b;->G(J)Z (StoriesController.hasLiveStories(long dialogId))
  * - Lp1b;->L(J)Z (StoriesController.hasUploadingStories(long dialogId))
  * - Lp1b;->P(J)Z (StoriesController.hasFailedStories(long dialogId))
+ * - Lp1b;->D(IJ)I (StoriesController.getStoryState — called directly by Lg2b.i/m)
  * - Lg2b;->r(Lp1b;J)I (StoriesUtilities.hasStories — reads stories_max_id directly)
+ * - Lg2b;->j/k/m (StoriesUtilities ring/badge/segments draw methods)
+ * - Lgf3;->E5(Z)V (DialogsActivity.updateStoriesVisibility — reads Lp1b.h/g directly)
  */
 @Suppress("unused")
 val hideStoriesPatch = patch(
@@ -159,6 +164,64 @@ val hideStoriesPatch = patch(
                 :vg_stories_util_default
             """
         )
+
+        // StoriesController.getStoryState(int, long) is called directly by StoriesUtilities.
+        val storyStateMatch = storyStateFingerprint.matchAll(1..1).single()
+        storyStateMatch.method.addInstructions(
+            0,
+            """
+                invoke-static {}, LVibeGramHideStories;->isEnabled()Z
+                move-result v0
+                if-eqz v0, :vg_stories_state_default
+                const/4 v0, 0x0
+                return v0
+                :vg_stories_state_default
+            """
+        )
+
+        // Skip drawing story rings, live badges, and story arc segments on avatars.
+        listOf(
+            drawStoryRingFingerprint to "vg_stories_ring_default",
+            drawLiveBadgeFingerprint to "vg_stories_badge_default",
+            drawStorySegmentsFingerprint to "vg_stories_segments_default"
+        ).forEach { (fp, label) ->
+            val match = fp.matchAll(1..1).single()
+            match.method.addInstructions(
+                0,
+                """
+                    invoke-static {}, LVibeGramHideStories;->isEnabled()Z
+                    move-result v0
+                    if-eqz v0, :$label
+                    return-void
+                    :$label
+                """
+            )
+        }
+
+        // DialogsActivity.updateStoriesVisibility(boolean) reads Lp1b.h/g directly and
+        // stores the shelf visibility flags in Lgf3;->M and Lgf3;->H0.
+        val dialogsUpdateMatch = dialogsUpdateStoriesFingerprint.matchAll(1..1).single()
+        val e5Insns = dialogsUpdateMatch.method.implementation!!.instructions
+        val shelfPutIndices = e5Insns.indices.filter { idx ->
+            val insn = e5Insns[idx]
+            if (insn.opcode == Opcode.IPUT_BOOLEAN && insn is ReferenceInstruction && insn is OneRegisterInstruction) {
+                val ref = insn.reference as? FieldReference
+                ref != null && ref.definingClass == "Lgf3;" && (ref.name == "M" || ref.name == "H0")
+            } else {
+                false
+            }
+        }
+        require(shelfPutIndices.size >= 2) { "Expected Lgf3;->M and Lgf3;->H0 writes in Lgf3.E5" }
+        for (idx in shelfPutIndices.asReversed()) {
+            val reg = (e5Insns[idx] as OneRegisterInstruction).registerA
+            dialogsUpdateMatch.method.addInstructions(
+                idx,
+                """
+                    invoke-static/range {v$reg .. v$reg}, LVibeGramHideStories;->filterBool(Z)Z
+                    move-result v$reg
+                """
+            )
+        }
     }
 }
 
@@ -317,5 +380,101 @@ private val utilitiesHasStoriesFingerprint = Fingerprint(
             method.name == "r" &&
             method.parameterTypes.map { it.toString() } == listOf("Lp1b;", "J") &&
             method.returnType == "I"
+    }
+)
+
+private val storyStateFingerprint = Fingerprint(
+    filters = listOf(
+        methodCall(
+            definingClass = "Lp1b;",
+            name = "P",
+            parameters = listOf("J"),
+            returnType = "Z"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lp1b;" &&
+            method.name == "D" &&
+            method.parameterTypes.map { it.toString() } == listOf("I", "J") &&
+            method.returnType == "I"
+    }
+)
+
+private val drawStoryRingFingerprint = Fingerprint(
+    filters = listOf(
+        methodCall(
+            definingClass = "Landroid/graphics/Canvas;",
+            name = "drawRoundRect",
+            parameters = listOf("Landroid/graphics/RectF;", "F", "F", "Landroid/graphics/Paint;"),
+            returnType = "V"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lg2b;" &&
+            method.name == "j" &&
+            method.parameterTypes.map { it.toString() } == listOf(
+                "Landroid/graphics/Canvas;",
+                "Ld2b;",
+                "Landroid/graphics/Paint;",
+                "Z"
+            ) &&
+            method.returnType == "V"
+    }
+)
+
+private val drawLiveBadgeFingerprint = Fingerprint(
+    filters = listOf(
+        methodCall(
+            definingClass = "Landroid/graphics/Canvas;",
+            name = "drawRoundRect",
+            parameters = listOf("Landroid/graphics/RectF;", "F", "F", "Landroid/graphics/Paint;"),
+            returnType = "V"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lg2b;" &&
+            method.name == "k" &&
+            method.parameterTypes.map { it.toString() } == listOf(
+                "F",
+                "F",
+                "Landroid/graphics/Canvas;",
+                "Landroid/graphics/RectF;",
+                "Z"
+            ) &&
+            method.returnType == "V"
+    }
+)
+
+private val drawStorySegmentsFingerprint = Fingerprint(
+    filters = listOf(
+        methodCall(
+            definingClass = "Lp1b;",
+            name = "D",
+            parameters = listOf("I", "J"),
+            returnType = "I"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lg2b;" &&
+            method.name == "m" &&
+            method.parameterTypes.size == 9 &&
+            method.returnType == "V"
+    }
+)
+
+private val dialogsUpdateStoriesFingerprint = Fingerprint(
+    filters = listOf(
+        methodCall(
+            definingClass = "Lp1b;",
+            name = "H",
+            parameters = emptyList(),
+            returnType = "Z"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lgf3;" &&
+            method.name == "E5" &&
+            method.parameterTypes.map { it.toString() } == listOf("Z") &&
+            method.returnType == "V"
     }
 )

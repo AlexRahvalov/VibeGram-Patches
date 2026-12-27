@@ -12,6 +12,8 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import org.w3c.dom.Document
+import org.w3c.dom.Element
 
 /**
  * Applies a true-black AMOLED theme across Telegram, chat wallpapers (true #000000 canvas
@@ -56,6 +58,22 @@ val amoledThemePatch = patch(
                 invoke-static/range {p0 .. p0}, LVibeGramAmoledTheme;->applyDarkSplashWindow(Landroid/app/Activity;)V
             """
         )
+
+        // Android 12-16 draws the cold-start splash screen from APK resources before
+        // Application/LaunchActivity code executes. Set Theme.TMessages.Start window
+        // and system bar backgrounds to pure black in styles.xml (and v31 splash attr).
+        listOf(
+            "res/values/styles.xml" to false,
+            "res/values-night/styles.xml" to false,
+            "res/values-v31/styles.xml" to true,
+            "res/values-night-v31/styles.xml" to true
+        ).forEach { (path, includeSplashAttr) ->
+            if (get(path).exists()) {
+                document(path).use { doc ->
+                    darkenStartTheme(doc, includeSplashAttr)
+                }
+            }
+        }
 
         val providerColorMatch = themeGetColorProviderFingerprint.matchAll(1..1).single()
         // Lhjb.w0(I, Ldjb;)I has regs=3, ins=2 (v0 local, p0=v1, p1=v2).
@@ -270,6 +288,39 @@ private val createDefaultWallpaperFingerprint = Fingerprint(
             method.returnType == "Landroid/graphics/drawable/Drawable;"
     }
 )
+
+private fun darkenStartTheme(doc: Document, includeSplashAttr: Boolean) {
+    val styles = doc.getElementsByTagName("style")
+    val updates = linkedMapOf(
+        "android:windowBackground" to "@android:color/black",
+        "android:statusBarColor" to "@android:color/black",
+        "android:navigationBarColor" to "@android:color/black"
+    )
+    if (includeSplashAttr) {
+        updates["android:windowSplashScreenBackground"] = "@android:color/black"
+    }
+    for (i in 0 until styles.length) {
+        val style = styles.item(i) as? Element ?: continue
+        if (style.getAttribute("name") != "Theme.TMessages.Start") continue
+        val items = style.getElementsByTagName("item")
+        val existing = mutableMapOf<String, Element>()
+        for (j in 0 until items.length) {
+            val item = items.item(j) as? Element ?: continue
+            existing[item.getAttribute("name")] = item
+        }
+        for ((attr, value) in updates) {
+            val node = existing[attr]
+            if (node != null) {
+                node.textContent = value
+            } else {
+                val created = doc.createElement("item")
+                created.setAttribute("name", attr)
+                created.textContent = value
+                style.appendChild(created)
+            }
+        }
+    }
+}
 
 private val launchActivityOnCreateFingerprint = Fingerprint(
     filters = listOf(
