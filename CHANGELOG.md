@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.2-dev.3 (2026-12-27)
+
+### Fixed
+- Hook ChatActivity.createMenu right after fillMessageMenu to reliably add the Edit history context menu item.
+
 ## 1.6.2-dev.2 (2026-12-27)
 
 ### Fixed
