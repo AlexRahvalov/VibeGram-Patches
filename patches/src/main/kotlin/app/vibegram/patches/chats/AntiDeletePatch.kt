@@ -10,6 +10,9 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.vibegram.patches.settings.vibeGramSettingsPatch
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 /**
  * Keeps deleted messages (both remote and self-deleted) in non-secret chats
@@ -18,6 +21,7 @@ import com.android.tools.smali.dexlib2.Opcode
  *
  * Verified against Telegram Android org.telegram.messenger 13.4.6 (build 74211):
  * - Lx87;->Y3(ArrayList, ArrayList, ArrayList, Z, I)Z (MessagesController.processUpdateArray)
+ * - Lx87;->Z(...)V (MessagesController.deleteMessages — strips already-deleted IDs before RPC)
  * - Lnb7;->R0(I, I, J, ArrayList, Z)ArrayList (MessagesStorage.markMessagesAsDeletedInternal)
  * - Lf92;->X2(Ls07;)V (ChatMessageCell.measureTime)
  */
@@ -90,6 +94,47 @@ val antiDeletePatch = patch(
                 """
             )
         }
+
+        // Strip already-preserved 🗑 message IDs before Telegram serializes/sends
+        // TL_channels_deleteMessages or TL_messages_deleteMessages to prevent MESSAGE_ID_INVALID.
+        val serverDeleteMatch = serverDeleteMessagesFingerprint.matchAll(1..1).single()
+        val zInsns = serverDeleteMatch.method.implementation!!.instructions
+        val chPutIdx = zInsns.indexOfLast { insn ->
+            insn.opcode == Opcode.IPUT_OBJECT && insn is ReferenceInstruction && insn is TwoRegisterInstruction &&
+                (insn.reference as? FieldReference)?.let {
+                    it.definingClass == "Lorg/telegram/tgnet/TLRPC\$TL_channels_deleteMessages;" &&
+                        it.name == "channel"
+                } == true
+        }
+        val msgPutIdx = zInsns.indexOfLast { insn ->
+            insn.opcode == Opcode.IPUT_BOOLEAN && insn is ReferenceInstruction && insn is TwoRegisterInstruction &&
+                (insn.reference as? FieldReference)?.let {
+                    it.definingClass == "Lorg/telegram/tgnet/TLRPC\$TL_messages_deleteMessages;" &&
+                        it.name == "revoke"
+                } == true
+        }
+        require(chPutIdx >= 0 && msgPutIdx >= 0) {
+            "Expected TL_channels_deleteMessages.channel and TL_messages_deleteMessages.revoke writes in Lx87.Z"
+        }
+        // Insert in descending index order so earlier indices stay valid.
+        val hooks = listOf(
+            chPutIdx to "prepareServerDeleteChannel" to "vg_ad_send_ch",
+            msgPutIdx to "prepareServerDeleteMessages" to "vg_ad_send_msg"
+        ).sortedByDescending { it.first.first }
+        for ((pair, label) in hooks) {
+            val (putIdx, helper) = pair
+            val objReg = (zInsns[putIdx] as TwoRegisterInstruction).registerB
+            serverDeleteMatch.method.addInstructions(
+                putIdx + 1,
+                """
+                    invoke-static/range {v$objReg .. v$objReg}, LVibeGramAntiDelete;->$helper(Ljava/lang/Object;)Z
+                    move-result v0
+                    if-eqz v0, :$label
+                    return-void
+                    :$label
+                """
+            )
+        }
     }
 }
 
@@ -154,6 +199,29 @@ private val measureTimeFingerprint = Fingerprint(
             method.name == "X2" &&
             method.parameterTypes.size == 1 &&
             method.parameterTypes[0].toString() == "Ls07;" &&
+            method.returnType == "V"
+    }
+)
+
+private val serverDeleteMessagesFingerprint = Fingerprint(
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IPUT_OBJECT,
+            definingClass = "Lorg/telegram/tgnet/TLRPC\$TL_channels_deleteMessages;",
+            name = "channel",
+            type = "Lorg/telegram/tgnet/TLRPC\$InputChannel;"
+        ),
+        fieldAccess(
+            opcode = Opcode.IPUT_BOOLEAN,
+            definingClass = "Lorg/telegram/tgnet/TLRPC\$TL_messages_deleteMessages;",
+            name = "revoke",
+            type = "Z"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lx87;" &&
+            method.name == "Z" &&
+            method.parameterTypes.size == 12 &&
             method.returnType == "V"
     }
 )

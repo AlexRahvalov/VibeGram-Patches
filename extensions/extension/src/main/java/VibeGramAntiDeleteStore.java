@@ -149,6 +149,52 @@ final class VibeGramAntiDeleteStore {
         return CACHE.containsKey(makeKey(channelId, msgId));
     }
 
+    static void removeDeleted(long channelId, List<Integer> msgIds) {
+        if (msgIds == null || msgIds.isEmpty()) {
+            return;
+        }
+        StringBuilder placeholders = new StringBuilder();
+        int validCount = 0;
+        for (int i = 0; i < msgIds.size(); i++) {
+            Integer idObj = msgIds.get(i);
+            if (idObj == null || idObj.intValue() <= 0) {
+                continue;
+            }
+            CACHE.remove(makeKey(channelId, idObj.intValue()));
+            if (validCount > 0) {
+                placeholders.append(',');
+            }
+            placeholders.append('?');
+            validCount++;
+        }
+        if (validCount == 0 || Process.isIsolated()) {
+            return;
+        }
+        DbHelper helper = dbHelper;
+        if (helper == null) {
+            return;
+        }
+        try {
+            SQLiteDatabase db = helper.getWritableDatabase();
+            String[] args = new String[validCount + 1];
+            args[0] = String.valueOf(channelId);
+            int argIdx = 1;
+            for (int i = 0; i < msgIds.size(); i++) {
+                Integer idObj = msgIds.get(i);
+                if (idObj != null && idObj.intValue() > 0) {
+                    args[argIdx++] = String.valueOf(idObj.intValue());
+                }
+            }
+            db.execSQL(
+                    "DELETE FROM " + TABLE + " WHERE channel_id=? AND msg_id IN ("
+                            + placeholders + ")",
+                    args
+            );
+        } catch (Throwable t) {
+            VibeGramLog.warn("antidelete.removeDeleted", t);
+        }
+    }
+
     static int getCount() {
         return CACHE.size();
     }
