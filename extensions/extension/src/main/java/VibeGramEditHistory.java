@@ -366,10 +366,21 @@ public final class VibeGramEditHistory implements
             if (options.contains(OPTION_EDIT_HISTORY)) {
                 return;
             }
-            items.add(VibeGramStrings.pick("История", "History"));
-            options.add(OPTION_EDIT_HISTORY);
-            if (icons != null) {
-                icons.add(resolveHistoryIcon(chatActivity));
+            String label = VibeGramStrings.pick("История", "History");
+            int iconRes = resolveHistoryIcon(chatActivity);
+            int insertIdx = findMenuInsertIndex(items);
+            if (insertIdx >= 0 && insertIdx <= items.size() && insertIdx <= options.size()) {
+                items.add(insertIdx, label);
+                options.add(insertIdx, OPTION_EDIT_HISTORY);
+                if (icons != null && insertIdx <= icons.size()) {
+                    icons.add(insertIdx, iconRes);
+                }
+            } else {
+                items.add(label);
+                options.add(OPTION_EDIT_HISTORY);
+                if (icons != null) {
+                    icons.add(iconRes);
+                }
             }
         } catch (Throwable t) {
             VibeGramLog.warn("edithistory.addMenuOption", t);
@@ -682,6 +693,25 @@ public final class VibeGramEditHistory implements
             VibeGramLog.warn("edithistory.reflectSelected", t);
             return null;
         }
+    }
+
+    private static int findMenuInsertIndex(ArrayList items) {
+        if (items == null) {
+            return -1;
+        }
+        int size = items.size();
+        for (int i = 0; i < size; i++) {
+            Object raw = items.get(i);
+            if (raw == null) {
+                continue;
+            }
+            String text = raw.toString().toLowerCase(Locale.ROOT);
+            if (text.contains("удал") || text.contains("delete")
+                    || text.contains("пожал") || text.contains("report")) {
+                return i;
+            }
+        }
+        return size;
     }
 
     private static int resolveHistoryIcon(Object chatActivity) {
