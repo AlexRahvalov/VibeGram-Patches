@@ -6,13 +6,14 @@ import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
+import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.resourceFile
 import app.vibegram.patches.settings.vibeGramSettingsPatch
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
-import org.w3c.dom.Document
 import org.w3c.dom.Element
 
 /**
@@ -68,9 +69,38 @@ val amoledThemePatch = patch(
             "res/values-v31/styles.xml" to true,
             "res/values-night-v31/styles.xml" to true
         ).forEach { (path, includeSplashAttr) ->
-            if (get(path).exists()) {
+            if (resourceFile(path).exists()) {
+                val updates = linkedMapOf(
+                    "android:windowBackground" to "@android:color/black",
+                    "android:statusBarColor" to "@android:color/black",
+                    "android:navigationBarColor" to "@android:color/black"
+                )
+                if (includeSplashAttr) {
+                    updates["android:windowSplashScreenBackground"] = "@android:color/black"
+                }
                 document(path).use { doc ->
-                    darkenStartTheme(doc, includeSplashAttr)
+                    val styles = doc.getElementsByTagName("style")
+                    for (i in 0 until styles.length) {
+                        val style = styles.item(i) as? Element ?: continue
+                        if (style.getAttribute("name") != "Theme.TMessages.Start") continue
+                        val items = style.getElementsByTagName("item")
+                        val existing = mutableMapOf<String, Element>()
+                        for (j in 0 until items.length) {
+                            val item = items.item(j) as? Element ?: continue
+                            existing[item.getAttribute("name")] = item
+                        }
+                        for ((attr, value) in updates) {
+                            val node = existing[attr]
+                            if (node != null) {
+                                node.textContent = value
+                            } else {
+                                val created = doc.createElement("item")
+                                created.setAttribute("name", attr)
+                                created.textContent = value
+                                style.appendChild(created)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -288,39 +318,6 @@ private val createDefaultWallpaperFingerprint = Fingerprint(
             method.returnType == "Landroid/graphics/drawable/Drawable;"
     }
 )
-
-private fun darkenStartTheme(doc: Document, includeSplashAttr: Boolean) {
-    val styles = doc.getElementsByTagName("style")
-    val updates = linkedMapOf(
-        "android:windowBackground" to "@android:color/black",
-        "android:statusBarColor" to "@android:color/black",
-        "android:navigationBarColor" to "@android:color/black"
-    )
-    if (includeSplashAttr) {
-        updates["android:windowSplashScreenBackground"] = "@android:color/black"
-    }
-    for (i in 0 until styles.length) {
-        val style = styles.item(i) as? Element ?: continue
-        if (style.getAttribute("name") != "Theme.TMessages.Start") continue
-        val items = style.getElementsByTagName("item")
-        val existing = mutableMapOf<String, Element>()
-        for (j in 0 until items.length) {
-            val item = items.item(j) as? Element ?: continue
-            existing[item.getAttribute("name")] = item
-        }
-        for ((attr, value) in updates) {
-            val node = existing[attr]
-            if (node != null) {
-                node.textContent = value
-            } else {
-                val created = doc.createElement("item")
-                created.setAttribute("name", attr)
-                created.textContent = value
-                style.appendChild(created)
-            }
-        }
-    }
-}
 
 private val launchActivityOnCreateFingerprint = Fingerprint(
     filters = listOf(
