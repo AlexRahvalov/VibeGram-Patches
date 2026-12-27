@@ -31,7 +31,6 @@
 -keep class VibeGramAntiDeleteStore$* { *; }
 -keep class VibeGramEditHistory { *; }
 -keep class VibeGramEditHistory$* { *; }
--keep class VibeGramEditHistoryScreen { *; }
 -keep class VibeGramEditHistoryStore { *; }
 -keep class VibeGramEditHistoryStore$* { *; }
 -keep class app.vibegram.extension.settings.** { *; }
