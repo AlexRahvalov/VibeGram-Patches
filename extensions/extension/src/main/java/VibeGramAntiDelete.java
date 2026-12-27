@@ -205,7 +205,9 @@ public final class VibeGramAntiDelete implements
     /**
      * Called at the top of Lnb7.R0 (MessagesStorage.markMessagesAsDeletedInternal).
      * Records positive message IDs (skipping Secret Chats / local negative IDs) and removes
-     * them from the deletion list. Returns true if nothing remains to delete.
+     * them from the deletion list. Messages already marked as deleted (🗑) are allowed to be
+     * removed when the user explicitly deletes them again.
+     * Returns true if nothing remains to delete.
      */
     @SuppressWarnings("unchecked")
     public static boolean shouldSkipLocalDelete(int mode, long channelId, ArrayList<?> mids) {
@@ -214,7 +216,7 @@ public final class VibeGramAntiDelete implements
         }
         try {
             ArrayList<Integer> intMids = (ArrayList<Integer>) mids;
-            recordAndFilterIds(channelId, intMids);
+            recordAndFilterIds(channelId, intMids, true);
             return intMids.isEmpty();
         } catch (Throwable t) {
             VibeGramLog.warn("antidelete.shouldSkipLocal", t);
@@ -286,11 +288,23 @@ public final class VibeGramAntiDelete implements
     }
 
     private static void recordAndFilterIds(long channelId, ArrayList<Integer> mids) {
+        recordAndFilterIds(channelId, mids, false);
+    }
+
+    private static void recordAndFilterIds(
+            long channelId,
+            ArrayList<Integer> mids,
+            boolean allowAlreadyDeleted
+    ) {
         List<Integer> kept = null;
         Iterator<Integer> it = mids.iterator();
         while (it.hasNext()) {
             Integer idObj = it.next();
             if (idObj != null && idObj.intValue() > 0) {
+                if (allowAlreadyDeleted
+                        && VibeGramAntiDeleteStore.isDeleted(channelId, idObj.intValue())) {
+                    continue;
+                }
                 if (kept == null) {
                     kept = new ArrayList<Integer>();
                 }
