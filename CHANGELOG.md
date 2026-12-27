@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-dev.10 (2026-12-27)
+
+### Fixed
+- Allowed deleting messages that were already preserved with the Anti-Delete trash mark when the 'Also delete for everyone' checkbox is checked.
+
 ## 1.1.0-dev.9 (2026-12-27)
 
 ### Added
