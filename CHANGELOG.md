@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0-dev.1 (2026-12-27)
+
+### Added
+- Native Edit History screen showing previous message versions only, with tap-to-copy and Telegram/AMOLED theme support.
+- Optional toggle to show the edit badge icon next to message timestamps (off by default).
+
+### Changed
+- Shortened the message context menu item to "History" and kept it available regardless of the badge toggle.
+
+### Fixed
+- Darkened the LaunchActivity startup window and system bars to true black when AMOLED theme and dark mode are active.
+- Hid avatar story rings when Hide Stories is enabled by intercepting StoriesUtilities.hasStories and additional StoriesController checks.
+
 ## 1.0.0 (2026-12-27)
 
 ### Added
