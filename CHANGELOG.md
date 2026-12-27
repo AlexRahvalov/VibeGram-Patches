@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0-dev.4 (2026-12-27)
+
+### Changed
+- Redesigned the Edit History screen to display previous message versions as Telegram-themed chat bubbles with centered date pills and corner timestamps (supporting Light, Dark, and AMOLED themes).
+- Placed the History option before Delete/Report in the message context menu.
+
 ## 1.1.0-dev.3 (2026-12-27)
 
 ### Fixed

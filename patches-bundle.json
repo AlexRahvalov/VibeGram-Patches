@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-27T18:44:22",
-  "description": "## 1.1.0-dev.3 (2026-12-27)\n\n### Fixed\n- Patched res/values-night-v29/styles.xml (where Telegram stores the #1f2732 dark splash background and windowSplashScreenBackground) to true black #000000.",
-  "download_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/download/v1.1.0-dev.3/patches-1.1.0-dev.3.mpp",
+  "created_at": "2026-12-27T18:52:31",
+  "description": "## 1.1.0-dev.4 (2026-12-27)\n\n### Changed\n- Redesigned the Edit History screen to display previous message versions as Telegram-themed chat bubbles with centered date pills and corner timestamps (supporting Light, Dark, and AMOLED themes).\n- Placed the History option before Delete/Report in the message context menu.",
+  "download_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/download/v1.1.0-dev.4/patches-1.1.0-dev.4.mpp",
   "signature_download_url": "",
-  "page_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/tag/v1.1.0-dev.3",
-  "version": "1.1.0-dev.3"
+  "page_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/tag/v1.1.0-dev.4",
+  "version": "1.1.0-dev.4"
 }
