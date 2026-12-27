@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.2-dev.1 (2026-12-27)
+
+### Fixed
+- Fixed Edit history item not appearing in the message context menu due to swapped icons, items, and options parameter order.
+
 ## 1.6.1 (2026-12-26)
 
 ### Added
