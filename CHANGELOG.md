@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0-dev.2 (2026-12-27)
+
+### Fixed
+- Set Theme.TMessages.Start window, system bars, and Android 12+ splash background resources to pure black so the cold-start screen is dark before LaunchActivity runs.
+- Hid the Stories shelf and avatar story rings by intercepting StoriesController.getStoryState, StoriesUtilities ring/badge/segments draw calls, and DialogsActivity shelf visibility flags.
+
 ## 1.1.0-dev.1 (2026-12-27)
 
 ### Added
