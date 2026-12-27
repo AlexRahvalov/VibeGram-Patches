@@ -144,12 +144,6 @@ public final class VibeGramEditHistory implements
                                     VibeGramKeepAliveService.stop(ctx);
                                 }
                             }
-                        },
-                        new VibeGramSettingItem.VisibilityProvider() {
-                            @Override
-                            public boolean isVisible(Context ctx) {
-                                return enabled;
-                            }
                         }
                 )
         );
@@ -791,7 +785,7 @@ public final class VibeGramEditHistory implements
         enabled = newValue;
         if (!newValue && keepAlive) {
             keepAlive = false;
-            VibeGramSettingsStore.putBoolean(context, PREF_KEEP_ALIVE_KEY, false);
+            VibeGramSettingsStore.setBoolean(context, PREF_KEEP_ALIVE_KEY, false);
             VibeGramKeepAliveService.stop(context);
         }
     }
