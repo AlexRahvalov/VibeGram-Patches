@@ -360,7 +360,7 @@ public final class VibeGramEditHistory implements
             }
             long channelId = meta[0];
             int msgId = (int) meta[1];
-            if (!showBadge || !VibeGramEditHistoryStore.hasHistory(channelId, msgId)) {
+            if (!VibeGramEditHistoryStore.hasHistory(channelId, msgId)) {
                 return;
             }
             if (options.contains(OPTION_EDIT_HISTORY)) {
