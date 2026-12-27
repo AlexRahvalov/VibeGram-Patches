@@ -1,69 +1,18 @@
 # Changelog
 
-## 1.1.0-dev.11 (2026-12-27)
-
-### Fixed
-- Stripped already-deleted (🗑) message IDs before sending deleteMessages RPCs so deleting preserved messages with 'Also delete for everyone' checked no longer fails with MESSAGE_ID_INVALID, and cleaned up removed markers from the local store.
-
-## 1.1.0-dev.10 (2026-12-27)
-
-### Fixed
-- Allowed deleting messages that were already preserved with the Anti-Delete trash mark when the 'Also delete for everyone' checkbox is checked.
-
-## 1.1.0-dev.9 (2026-12-27)
+## 1.1.0 (2026-12-27)
 
 ### Added
-- Added an optional Keep alive in background toggle (off by default) backed by a minimal silent foreground service so Android keeps Telegram alive for local edit history capture.
-
-## 1.1.0-dev.8 (2026-12-27)
-
-### Changed
-- Simplified Edit History settings by removing the chat badge icon toggle and the View recent edits list (open history directly from each message's History menu item).
-
-## 1.1.0-dev.7 (2026-12-27)
-
-### Added
-- Added a Background mode (battery) action under Edit History settings to check and request unrestricted battery usage via the system dialog (with fallback to app settings).
-
-## 1.1.0-dev.6 (2026-12-27)
-
-### Fixed
-- Prevented duplicate edit history entries when older message snapshots are re-saved out of order, and sorted versions chronologically.
-
-## 1.1.0-dev.5 (2026-12-27)
-
-### Fixed
-- Captured message edit snapshots in MessagesStorage.putMessagesInternal so messages received during background push wake-ups, getDifference, and history sync are recorded even when the chat is not open.
-
-## 1.1.0-dev.4 (2026-12-27)
+- Native chat-bubble Edit History screen showing previous message versions with centered date pills, corner timestamps, tap-to-copy, and Light/Dark/AMOLED theme support.
+- Optional Keep alive in background foreground service toggle (off by default) and Background mode (battery) action under Edit History settings.
 
 ### Changed
-- Redesigned the Edit History screen to display previous message versions as Telegram-themed chat bubbles with centered date pills and corner timestamps (supporting Light, Dark, and AMOLED themes).
-- Placed the History option before Delete/Report in the message context menu.
-
-## 1.1.0-dev.3 (2026-12-27)
+- Shortened the message context menu item to "History" (placed before Delete) and simplified Edit History settings by removing the chat badge toggle and recent edits list.
 
 ### Fixed
-- Patched res/values-night-v29/styles.xml (where Telegram stores the #1f2732 dark splash background and windowSplashScreenBackground) to true black #000000.
-
-## 1.1.0-dev.2 (2026-12-27)
-
-### Fixed
-- Set Theme.TMessages.Start window, system bars, and Android 12+ splash background resources to pure black so the cold-start screen is dark before LaunchActivity runs.
-- Hid the Stories shelf and avatar story rings by intercepting StoriesController.getStoryState, StoriesUtilities ring/badge/segments draw calls, and DialogsActivity shelf visibility flags.
-
-## 1.1.0-dev.1 (2026-12-27)
-
-### Added
-- Native Edit History screen showing previous message versions only, with tap-to-copy and Telegram/AMOLED theme support.
-- Optional toggle to show the edit badge icon next to message timestamps (off by default).
-
-### Changed
-- Shortened the message context menu item to "History" and kept it available regardless of the badge toggle.
-
-### Fixed
-- Darkened the LaunchActivity startup window and system bars to true black when AMOLED theme and dark mode are active.
-- Hid avatar story rings when Hide Stories is enabled by intercepting StoriesUtilities.hasStories and additional StoriesController checks.
+- Darkened the cold-start splash screen and Theme.TMessages.Start resources (including values-night-v29) to true black #000000 when AMOLED theme is enabled.
+- Hid avatar story rings and the Stories shelf by intercepting StoriesController.getStoryState, StoriesUtilities draw calls, and DialogsActivity shelf flags.
+- Captured edit snapshots in MessagesStorage.putMessagesInternal, removed duplicate out-of-order entries, and stripped already-deleted (🗑) IDs before deleteMessages RPCs to prevent MESSAGE_ID_INVALID.
 
 ## 1.0.0 (2026-12-27)
 
