@@ -4,10 +4,10 @@
 
 - **Репозиторий:** https://github.com/AlexRahvalov/VibeGram-Patches
 - **Целевой клиент:** Telegram Android (`org.telegram.messenger`), версия **`13.4.6`**, build **`74211`** (на других версиях патчи считаются непроверенными).
-- **Актуальный стабильный релиз (`main`):** **`v1.6.2`** (синхронизирован в `dev`).
+- **Актуальный стабильный релиз (`main`):** **`v1.0.0`** (базовый сброс от `2026-12-27`, синхронизирован в `dev`; архив прежних тегов — в [legacy-releases-archive.md](./reports/legacy-releases-archive.md)).
 - **Инструментарий:** Morphe (`software.morphe.patches` `2.3.1`, `morphe-patcher` `2.9.0`), сборки только в GitHub Actions.
 
-## Подтверждённое состояние патчей (`v1.6.2`)
+## Подтверждённое состояние патчей (`v1.0.0`)
 
 | Патч | Включён в бандл | Тумблер по умолчанию | Таргет | Уровень готовности | Отчёт |
 |---|---|---|---|---|---|
@@ -25,7 +25,7 @@
 
 ## Каналы обновлений Morphe Manager
 
-- **Стабильный (`main`):** `patches-bundle.json`, `patches-list.json`, `CHANGELOG.md` — версия **`1.6.2`**.
-- **Предрелизный (`dev`):** `patches-bundle.json`, `patches-list.json`, `CHANGELOG.md` — синхронизирован с `main` (`1.6.2`).
+- **Стабильный (`main`):** `patches-bundle.json`, `patches-list.json`, `CHANGELOG.md` — версия **`1.0.0`**.
+- **Предрелизный (`dev`):** `patches-bundle.json`, `patches-list.json`, `CHANGELOG.md` — синхронизирован с `main` (`1.0.0`).
 
 Архитектура и точки перехвата описаны в [ARCHITECTURE.md](./ARCHITECTURE.md); этапы развития — в [ROADMAP.md](./ROADMAP.md).

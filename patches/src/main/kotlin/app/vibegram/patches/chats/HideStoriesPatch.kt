@@ -9,16 +9,21 @@ import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.patch
 import app.vibegram.patches.settings.vibeGramSettingsPatch
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 
 /**
  * Hides the Stories shelf in Chats and story rings on avatars, controlled by
- * a live toggle under "Настройки VibeGram -> Чаты -> Истории" (default off).
+ * a live toggle under "Настройки VibeGram -> Контент -> Лента" (default off).
  *
  * Verified against Telegram Android org.telegram.messenger 13.4.6 (build 74211):
  * - Lp1b;->H()Z (StoriesController.hasStories)
  * - Lp1b;->I()Z (StoriesController.hasSelfStories)
  * - Lp1b;->J(J)Z (StoriesController.hasStories(long dialogId))
  * - Lp1b;->K(J)Z (StoriesController.hasUnreadStories(long dialogId))
+ * - Lp1b;->G(J)Z (StoriesController.hasLiveStories(long dialogId))
+ * - Lp1b;->L(J)Z (StoriesController.hasUploadingStories(long dialogId))
+ * - Lp1b;->P(J)Z (StoriesController.hasFailedStories(long dialogId))
+ * - Lg2b;->r(Lp1b;J)I (StoriesUtilities.hasStories — reads stories_max_id directly)
  */
 @Suppress("unused")
 val hideStoriesPatch = patch(
@@ -95,6 +100,63 @@ val hideStoriesPatch = patch(
                 const/4 v0, 0x0
                 return v0
                 :vg_stories_unread_default
+            """
+        )
+
+        val hasLiveStoriesMatch = hasLiveStoriesFingerprint.matchAll(1..1).single()
+        hasLiveStoriesMatch.method.addInstructions(
+            0,
+            """
+                invoke-static {}, LVibeGramHideStories;->isEnabled()Z
+                move-result v0
+                if-eqz v0, :vg_stories_live_default
+                const/4 v0, 0x0
+                return v0
+                :vg_stories_live_default
+            """
+        )
+
+        val hasUploadingStoriesMatch = hasUploadingStoriesFingerprint.matchAll(1..1).single()
+        hasUploadingStoriesMatch.method.addInstructions(
+            0,
+            """
+                invoke-static {}, LVibeGramHideStories;->isEnabled()Z
+                move-result v0
+                if-eqz v0, :vg_stories_uploading_default
+                const/4 v0, 0x0
+                return v0
+                :vg_stories_uploading_default
+            """
+        )
+
+        // Lp1b;->P(J)Z has regs=3, ins=3 (no free local register), so filter at each return.
+        val hasFailedStoriesMatch = hasFailedStoriesFingerprint.matchAll(1..1).single()
+        val pInsns = hasFailedStoriesMatch.method.implementation!!.instructions
+        val pReturns = pInsns.indices.filter { pInsns[it].opcode == Opcode.RETURN }
+        require(pReturns.isNotEmpty()) { "Expected return in Lp1b.P(J)Z" }
+        for (idx in pReturns.asReversed()) {
+            val reg = (pInsns[idx] as OneRegisterInstruction).registerA
+            hasFailedStoriesMatch.method.addInstructions(
+                idx,
+                """
+                    invoke-static {v$reg}, LVibeGramHideStories;->filterBool(Z)Z
+                    move-result v$reg
+                """
+            )
+        }
+
+        // StoriesUtilities.hasStories(StoriesController, long) reads stories_max_id directly
+        // on TLRPC$User / TLRPC$Chat, bypassing Lp1b.J/K. Return 0 when Hide Stories is on.
+        val utilitiesHasStoriesMatch = utilitiesHasStoriesFingerprint.matchAll(1..1).single()
+        utilitiesHasStoriesMatch.method.addInstructions(
+            0,
+            """
+                invoke-static {}, LVibeGramHideStories;->isEnabled()Z
+                move-result v0
+                if-eqz v0, :vg_stories_util_default
+                const/4 v0, 0x0
+                return v0
+                :vg_stories_util_default
             """
         )
     }
@@ -184,5 +246,76 @@ private val hasUnreadStoriesFingerprint = Fingerprint(
             method.parameterTypes.size == 1 &&
             method.parameterTypes[0].toString() == "J" &&
             method.returnType == "Z"
+    }
+)
+
+private val hasLiveStoriesFingerprint = Fingerprint(
+    filters = listOf(
+        methodCall(
+            definingClass = "Lp1b;",
+            name = "y",
+            parameters = listOf("J"),
+            returnType = "Lorg/telegram/tgnet/tl/TL_stories\$PeerStories;"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lp1b;" &&
+            method.name == "G" &&
+            method.parameterTypes.size == 1 &&
+            method.parameterTypes[0].toString() == "J" &&
+            method.returnType == "Z"
+    }
+)
+
+private val hasUploadingStoriesFingerprint = Fingerprint(
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IGET_OBJECT,
+            definingClass = "Lp1b;",
+            name = "e",
+            type = "Lud6;"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lp1b;" &&
+            method.name == "L" &&
+            method.parameterTypes.size == 1 &&
+            method.parameterTypes[0].toString() == "J" &&
+            method.returnType == "Z"
+    }
+)
+
+private val hasFailedStoriesFingerprint = Fingerprint(
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IGET_BOOLEAN,
+            definingClass = "Lo1b;",
+            name = "J",
+            type = "Z"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lp1b;" &&
+            method.name == "P" &&
+            method.parameterTypes.size == 1 &&
+            method.parameterTypes[0].toString() == "J" &&
+            method.returnType == "Z"
+    }
+)
+
+private val utilitiesHasStoriesFingerprint = Fingerprint(
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IGET_OBJECT,
+            definingClass = "Lorg/telegram/tgnet/TLRPC\$User;",
+            name = "stories_max_id",
+            type = "Lorg/telegram/tgnet/TLRPC\$TL_recentStory;"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lg2b;" &&
+            method.name == "r" &&
+            method.parameterTypes.map { it.toString() } == listOf("Lp1b;", "J") &&
+            method.returnType == "I"
     }
 )
