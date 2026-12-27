@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.0 (2026-12-27)
+
+### Added
+- Native chat-bubble Edit History screen showing previous message versions with centered date pills, corner timestamps, tap-to-copy, and Light/Dark/AMOLED theme support.
+- Optional Keep alive in background foreground service toggle (off by default) and Background mode (battery) action under Edit History settings.
+
+### Changed
+- Shortened the message context menu item to "History" (placed before Delete) and simplified Edit History settings by removing the chat badge toggle and recent edits list.
+
+### Fixed
+- Darkened the cold-start splash screen and Theme.TMessages.Start resources (including values-night-v29) to true black #000000 when AMOLED theme is enabled.
+- Hid avatar story rings and the Stories shelf by intercepting StoriesController.getStoryState, StoriesUtilities draw calls, and DialogsActivity shelf flags.
+- Captured edit snapshots in MessagesStorage.putMessagesInternal, removed duplicate out-of-order entries, and stripped already-deleted (🗑) IDs before deleteMessages RPCs to prevent MESSAGE_ID_INVALID.
+
 ## 1.0.0 (2026-12-27)
 
 ### Added
