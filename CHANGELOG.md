@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.3-dev.1 (2026-12-27)
+
+### Changed
+- Replaced the Edit History popup dialog with a native themed screen showing previous message versions with tap-to-copy (AyuGram-style).
+- Shortened the message context menu label to History.
+- Made the pencil badge in chat bubbles optional (off by default).
+
 ## 1.6.2 (2026-12-27)
 
 ### Fixed
