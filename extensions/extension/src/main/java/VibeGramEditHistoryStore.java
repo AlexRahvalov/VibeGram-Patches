@@ -141,24 +141,31 @@ final class VibeGramEditHistoryStore {
         if (helper == null || Process.isIsolated()) {
             return;
         }
+        long effectiveTs = timestampMs > 0L ? timestampMs : System.currentTimeMillis();
         Cursor cursor = null;
         try {
             SQLiteDatabase db = helper.getWritableDatabase();
             String lastStored = null;
             int count = 0;
+            boolean alreadyRecorded = false;
             cursor = db.rawQuery(
-                    "SELECT text FROM " + TABLE + " WHERE channel_id=? AND msg_id=?"
-                            + " ORDER BY id ASC",
+                    "SELECT text, edited_at FROM " + TABLE + " WHERE channel_id=? AND msg_id=?"
+                            + " ORDER BY edited_at ASC, id ASC",
                     new String[] { String.valueOf(channelId), String.valueOf(msgId) }
             );
             while (cursor.moveToNext()) {
-                lastStored = cursor.getString(0);
+                String rowText = cursor.getString(0);
+                long rowTs = cursor.getLong(1);
+                if (text.equals(rowText) && rowTs == effectiveTs) {
+                    alreadyRecorded = true;
+                }
+                lastStored = rowText;
                 count++;
             }
             cursor.close();
             cursor = null;
 
-            if (text.equals(lastStored)) {
+            if (alreadyRecorded || text.equals(lastStored)) {
                 if (count >= 2) {
                     VERSION_COUNT_CACHE.put(key, count);
                 }
@@ -169,7 +176,7 @@ final class VibeGramEditHistoryStore {
             cv.put("channel_id", channelId);
             cv.put("msg_id", msgId);
             cv.put("text", text);
-            cv.put("edited_at", timestampMs > 0L ? timestampMs : System.currentTimeMillis());
+            cv.put("edited_at", effectiveTs);
             db.insert(TABLE, null, cv);
 
             int newCount = count + 1;
@@ -262,11 +269,20 @@ final class VibeGramEditHistoryStore {
             SQLiteDatabase db = helper.getReadableDatabase();
             cursor = db.rawQuery(
                     "SELECT text, edited_at FROM " + TABLE
-                            + " WHERE channel_id=? AND msg_id=? ORDER BY id ASC",
+                            + " WHERE channel_id=? AND msg_id=? ORDER BY edited_at ASC, id ASC",
                     new String[] { String.valueOf(channelId), String.valueOf(msgId) }
             );
+            String prevText = null;
+            long prevTs = -1L;
             while (cursor.moveToNext()) {
-                result.add(new EditEntry(channelId, msgId, cursor.getString(0), cursor.getLong(1)));
+                String rowText = cursor.getString(0);
+                long rowTs = cursor.getLong(1);
+                if (rowText != null && rowText.equals(prevText) && rowTs == prevTs) {
+                    continue;
+                }
+                prevText = rowText;
+                prevTs = rowTs;
+                result.add(new EditEntry(channelId, msgId, rowText, rowTs));
             }
         } catch (Throwable t) {
             VibeGramLog.warn("edithistory.getVersions", t);
