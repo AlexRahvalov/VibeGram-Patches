@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-dev.11 (2026-12-27)
+
+### Fixed
+- Stripped already-deleted (🗑) message IDs before sending deleteMessages RPCs so deleting preserved messages with 'Also delete for everyone' checked no longer fails with MESSAGE_ID_INVALID, and cleaned up removed markers from the local store.
+
 ## 1.1.0-dev.10 (2026-12-27)
 
 ### Fixed
