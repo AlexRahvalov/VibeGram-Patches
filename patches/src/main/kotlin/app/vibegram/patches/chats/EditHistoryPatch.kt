@@ -19,7 +19,7 @@ import com.android.tools.smali.dexlib2.Opcode
  * Verified against Telegram Android org.telegram.messenger 13.4.6 (build 74211):
  * - Lx87;->Y3(ArrayList, ArrayList, ArrayList, Z, I)Z (MessagesController.processUpdateArray)
  * - Lf92;->X2(Ls07;)V (ChatMessageCell.measureTime)
- * - Lvr1;->I6(Ls07;, ArrayList, ArrayList, ArrayList)V (ChatActivity.fillMessageMenu)
+ * - Lvr1;->I6(Ls07;, icons, items, options)V (ChatActivity.fillMessageMenu)
  * - Lvr1;->Ta(I)V (ChatActivity.processSelectedOption)
  */
 @Suppress("unused")
@@ -88,9 +88,9 @@ val editHistoryPatch = patch(
                 """
                     move-object/from16 v0, p0
                     move-object/from16 v1, p1
-                    move-object/from16 v2, p2
-                    move-object/from16 v3, p3
-                    move-object/from16 v4, p4
+                    move-object/from16 v2, p3
+                    move-object/from16 v3, p4
+                    move-object/from16 v4, p2
                     invoke-static {v0, v1, v2, v3, v4}, LVibeGramEditHistory;->addMessageMenuOption(Ljava/lang/Object;Ljava/lang/Object;Ljava/util/ArrayList;Ljava/util/ArrayList;Ljava/util/ArrayList;)V
                 """
             )
