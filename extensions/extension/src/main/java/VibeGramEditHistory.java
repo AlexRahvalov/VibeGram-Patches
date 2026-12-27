@@ -33,10 +33,12 @@ public final class VibeGramEditHistory implements
         VibeGramSettingsRegistry.ResetListener,
         VibeGramSettingsRegistry.DiagnosticProvider {
     public static final String PREF_KEY = "edit_history_enabled";
+    public static final String PREF_KEEP_ALIVE_KEY = "edit_history_keep_alive";
     private static final String ACTION_CLEAR_KEY = "edit_history_clear";
     private static final String ACTION_BATTERY_KEY = "edit_history_battery_mode";
     private static final int OPTION_EDIT_HISTORY = 915001;
     private static final boolean DEFAULT_ENABLED = false;
+    private static final boolean DEFAULT_KEEP_ALIVE = false;
 
     private static final VibeGramEditHistory INSTANCE = new VibeGramEditHistory();
 
@@ -51,6 +53,7 @@ public final class VibeGramEditHistory implements
 
     private static volatile boolean initialized;
     private static volatile boolean enabled = DEFAULT_ENABLED;
+    private static volatile boolean keepAlive = DEFAULT_KEEP_ALIVE;
 
     private static volatile Field newMsgField;
     private static volatile Field newChMsgField;
@@ -87,7 +90,11 @@ public final class VibeGramEditHistory implements
         initialized = true;
         VibeGramLocale.install();
         enabled = VibeGramSettingsStore.getBoolean(context, PREF_KEY, DEFAULT_ENABLED);
+        keepAlive = enabled && VibeGramSettingsStore.getBoolean(context, PREF_KEEP_ALIVE_KEY, DEFAULT_KEEP_ALIVE);
         VibeGramEditHistoryStore.init(context);
+        if (keepAlive) {
+            VibeGramKeepAliveService.start(context);
+        }
 
         VibeGramSettingsRegistry.registerPatchModule("edit_history");
         VibeGramSettingsRegistry.registerResetListener(INSTANCE);
@@ -111,6 +118,39 @@ public final class VibeGramEditHistory implements
                         ),
                         DEFAULT_ENABLED,
                         INSTANCE
+                )
+        );
+
+        VibeGramSettingsRegistry.registerSectionItem(
+                VibeGramSettingsRegistry.CATEGORY_CHATS,
+                "vibegram_content_edits",
+                40,
+                VibeGramStrings.text("История правок", "Edit history"),
+                null,
+                VibeGramSettingItem.toggle(
+                        PREF_KEEP_ALIVE_KEY,
+                        VibeGramStrings.text(
+                                "Удерживать в фоне",
+                                "Keep alive in background"
+                        ),
+                        DEFAULT_KEEP_ALIVE,
+                        new VibeGramSettingItem.OnToggleListener() {
+                            @Override
+                            public void onToggle(Context ctx, boolean newValue) {
+                                keepAlive = enabled && newValue;
+                                if (keepAlive) {
+                                    VibeGramKeepAliveService.start(ctx);
+                                } else {
+                                    VibeGramKeepAliveService.stop(ctx);
+                                }
+                            }
+                        },
+                        new VibeGramSettingItem.VisibilityProvider() {
+                            @Override
+                            public boolean isVisible(Context ctx) {
+                                return enabled;
+                            }
+                        }
                 )
         );
 
@@ -749,11 +789,18 @@ public final class VibeGramEditHistory implements
     @Override
     public void onToggle(Context context, boolean newValue) {
         enabled = newValue;
+        if (!newValue && keepAlive) {
+            keepAlive = false;
+            VibeGramSettingsStore.putBoolean(context, PREF_KEEP_ALIVE_KEY, false);
+            VibeGramKeepAliveService.stop(context);
+        }
     }
 
     @Override
     public void onReset(Context context) {
         enabled = DEFAULT_ENABLED;
+        keepAlive = DEFAULT_KEEP_ALIVE;
+        VibeGramKeepAliveService.stop(context);
         VibeGramEditHistoryStore.clearAll(context);
     }
 
