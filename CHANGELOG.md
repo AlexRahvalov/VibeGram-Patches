@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.3-dev.2 (2026-12-27)
+
+### Fixed
+- Always show the History context menu item when a message has saved previous versions even with the chat pencil badge disabled.
+
 ## 1.6.3-dev.1 (2026-12-27)
 
 ### Changed
