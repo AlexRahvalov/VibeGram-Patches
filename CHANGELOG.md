@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-dev.7 (2026-12-27)
+
+### Added
+- Added a Background mode (battery) action under Edit History settings to check and request unrestricted battery usage via the system dialog (with fallback to app settings).
+
 ## 1.1.0-dev.6 (2026-12-27)
 
 ### Fixed
