@@ -85,7 +85,7 @@ public final class VibeGramEditHistoryScreen extends s4c {
             ViewGroup root = (ViewGroup) this.fragmentView;
             int topInset = resolveTopPadding(context);
             if (this.a != null) {
-                this.a.setVisibility(View.GONE);
+                ((View) (Object) this.a).setVisibility(View.GONE);
             }
 
             scrollView = new ScrollView(context);
@@ -353,8 +353,11 @@ public final class VibeGramEditHistoryScreen extends s4c {
         } catch (Throwable t) {
             VibeGramLog.warn("edithistory.statusBarHeight", t);
         }
-        if (this.a != null && this.a.getPaddingTop() > barHeight) {
-            return this.a.getPaddingTop();
+        if (this.a != null) {
+            int listTop = ((View) (Object) this.a).getPaddingTop();
+            if (listTop > barHeight) {
+                return listTop;
+            }
         }
         return barHeight + statusBar;
     }
