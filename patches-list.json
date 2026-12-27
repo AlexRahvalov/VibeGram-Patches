@@ -1,8 +1,8 @@
 {
   "bundle_name": "VibeGram Patches",
-  "version": "1.6.1",
-  "generated_at": "2026-12-26T21:02:12Z",
-  "sha256": "55861d269ba2700b01e1483f925313bc45a0e0e1e0086aab3603e0f6f36ad38c",
+  "version": "1.6.2",
+  "generated_at": "2026-12-27T04:21:11Z",
+  "sha256": "f232ed1be8cd9b1c4702869a6ddb51e0d0643212cf9de86b54d9329a40a63307",
   "target": {
     "package": "org.telegram.messenger",
     "version": "13.4.6",

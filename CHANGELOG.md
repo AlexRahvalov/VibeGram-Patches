@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.2 (2026-12-27)
+
+### Fixed
+- Fixed Edit history option not appearing in the chat message context menu by hooking ChatActivity.createMenu right after fillMessageMenu with the exact icons, items, and options parameter order.
+
 ## 1.6.1 (2026-12-26)
 
 ### Added
