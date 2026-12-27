@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-dev.6 (2026-12-27)
+
+### Fixed
+- Prevented duplicate edit history entries when older message snapshots are re-saved out of order, and sorted versions chronologically.
+
 ## 1.1.0-dev.5 (2026-12-27)
 
 ### Fixed
