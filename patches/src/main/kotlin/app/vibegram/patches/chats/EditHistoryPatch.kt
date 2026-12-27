@@ -6,11 +6,13 @@ import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
+import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.vibegram.patches.settings.vibeGramSettingsPatch
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import org.w3c.dom.Element
 
 /**
  * Records message text snapshots on new/edited updates and chat rendering,
@@ -116,6 +118,27 @@ val editHistoryPatch = patch(
                 :vg_eh_default_option
             """
         )
+
+        // Allow the optional "Background mode" action in VibeGram Settings to request
+        // unrestricted battery usage (Android Doze whitelist) on user tap.
+        document("AndroidManifest.xml").use { doc ->
+            val manifest = doc.documentElement
+            val permission = "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+            val existing = doc.getElementsByTagName("uses-permission")
+            var present = false
+            for (i in 0 until existing.length) {
+                val node = existing.item(i) as? Element ?: continue
+                if (node.getAttribute("android:name") == permission) {
+                    present = true
+                    break
+                }
+            }
+            if (!present) {
+                val el = doc.createElement("uses-permission")
+                el.setAttribute("android:name", permission)
+                manifest.appendChild(el)
+            }
+        }
     }
 }
 

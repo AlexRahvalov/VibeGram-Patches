@@ -1,5 +1,10 @@
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import app.vibegram.extension.settings.VibeGramDiagnostics;
@@ -31,6 +36,7 @@ public final class VibeGramEditHistory implements
     public static final String PREF_BADGE_KEY = "edit_history_show_badge";
     private static final String ACTION_VIEW_KEY = "edit_history_view";
     private static final String ACTION_CLEAR_KEY = "edit_history_clear";
+    private static final String ACTION_BATTERY_KEY = "edit_history_battery_mode";
     private static final int OPTION_EDIT_HISTORY = 915001;
     private static final boolean DEFAULT_ENABLED = false;
     private static final boolean DEFAULT_SHOW_BADGE = false;
@@ -169,6 +175,44 @@ public final class VibeGramEditHistory implements
                             @Override
                             public void onClick(Context ctx, Runnable refreshList) {
                                 showRecentEditsDialog();
+                            }
+                        }
+                )
+        );
+
+        VibeGramSettingsRegistry.registerSectionItem(
+                VibeGramSettingsRegistry.CATEGORY_CHATS,
+                "vibegram_content_edits",
+                40,
+                VibeGramStrings.text("История правок", "Edit history"),
+                null,
+                VibeGramSettingItem.action(
+                        ACTION_BATTERY_KEY,
+                        VibeGramStrings.text(
+                                "Работа в фоне (батарея)",
+                                "Background mode (battery)"
+                        ),
+                        new VibeGramSettingItem.ValueProvider() {
+                            @Override
+                            public CharSequence getValue(Context ctx) {
+                                return isIgnoringBatteryOptimizations(ctx)
+                                        ? VibeGramStrings.pick("Без ограничений", "Unrestricted")
+                                        : VibeGramStrings.pick("Ограничено", "Restricted");
+                            }
+                        },
+                        new VibeGramSettingItem.VisibilityProvider() {
+                            @Override
+                            public boolean isVisible(Context ctx) {
+                                return Build.VERSION.SDK_INT >= Build.VERSION_CODES.M;
+                            }
+                        },
+                        new VibeGramSettingItem.OnActionClickListener() {
+                            @Override
+                            public void onClick(Context ctx, Runnable refreshList) {
+                                requestUnrestrictedBattery(ctx);
+                                if (refreshList != null) {
+                                    refreshList.run();
+                                }
                             }
                         }
                 )
@@ -539,6 +583,67 @@ public final class VibeGramEditHistory implements
         } catch (Throwable t) {
             VibeGramLog.warn("edithistory.openScreen", t);
             return false;
+        }
+    }
+
+    private static boolean isIgnoringBatteryOptimizations(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || context == null) {
+            return true;
+        }
+        try {
+            PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(context.getPackageName());
+        } catch (Throwable t) {
+            VibeGramLog.warn("edithistory.batteryCheck", t);
+            return false;
+        }
+    }
+
+    private static void requestUnrestrictedBattery(Context context) {
+        Activity activity = VibeGramSettingsRegistry.getHostActivity();
+        Context target = activity != null ? activity : context;
+        if (target == null) {
+            return;
+        }
+        String pkg = target.getPackageName();
+        boolean ignoring = isIgnoringBatteryOptimizations(target);
+
+        if (!ignoring && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                intent.setData(Uri.parse("package:" + pkg));
+                if (activity == null) {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                }
+                target.startActivity(intent);
+                return;
+            } catch (Throwable t) {
+                VibeGramLog.warn("edithistory.batteryRequest", t);
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !ignoring) {
+            try {
+                Intent listIntent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                if (activity == null) {
+                    listIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                }
+                target.startActivity(listIntent);
+                return;
+            } catch (Throwable t) {
+                VibeGramLog.warn("edithistory.batteryList", t);
+            }
+        }
+
+        try {
+            Intent details = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            details.setData(Uri.parse("package:" + pkg));
+            if (activity == null) {
+                details.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            }
+            target.startActivity(details);
+        } catch (Throwable t) {
+            VibeGramLog.warn("edithistory.appDetails", t);
         }
     }
 
