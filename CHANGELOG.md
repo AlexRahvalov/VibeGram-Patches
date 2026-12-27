@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-dev.3 (2026-12-27)
+
+### Fixed
+- Patched res/values-night-v29/styles.xml (where Telegram stores the #1f2732 dark splash background and windowSplashScreenBackground) to true black #000000.
+
 ## 1.1.0-dev.2 (2026-12-27)
 
 ### Fixed
