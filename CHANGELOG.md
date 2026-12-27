@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-dev.8 (2026-12-27)
+
+### Changed
+- Simplified Edit History settings by removing the chat badge icon toggle and the View recent edits list (open history directly from each message's History menu item).
+
 ## 1.1.0-dev.7 (2026-12-27)
 
 ### Added
