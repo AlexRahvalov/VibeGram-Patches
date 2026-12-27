@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-dev.5 (2026-12-27)
+
+### Fixed
+- Captured message edit snapshots in MessagesStorage.putMessagesInternal so messages received during background push wake-ups, getDifference, and history sync are recorded even when the chat is not open.
+
 ## 1.1.0-dev.4 (2026-12-27)
 
 ### Changed
