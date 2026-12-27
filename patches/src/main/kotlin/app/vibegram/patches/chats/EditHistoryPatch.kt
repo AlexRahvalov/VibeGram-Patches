@@ -19,6 +19,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
  *
  * Verified against Telegram Android org.telegram.messenger 13.4.6 (build 74211):
  * - Lx87;->Y3(ArrayList, ArrayList, ArrayList, Z, I)Z (MessagesController.processUpdateArray)
+ * - Lnb7;->m1(ArrayList, Z, Z, I, Z, I, J)V (MessagesStorage.putMessagesInternal — covers push/sync/getDifference)
  * - Lf92;->X2(Ls07;)V (ChatMessageCell.measureTime)
  * - Lvr1;->I6(Ls07;, icons, items, options)V (ChatActivity.fillMessageMenu)
  * - Lvr1;->Ta(I)V (ChatActivity.processSelectedOption)
@@ -55,6 +56,17 @@ val editHistoryPatch = patch(
             """
                 move-object/from16 v0, p1
                 invoke-static {v0}, LVibeGramEditHistory;->observeUpdates(Ljava/util/ArrayList;)V
+            """
+        )
+
+        // Hook MessagesStorage.putMessagesInternal so messages arriving via background
+        // push wake-ups, getDifference, or getChannelDifference are also snapshotted.
+        val putMessagesMatch = editPutMessagesFingerprint.matchAll(1..1).single()
+        putMessagesMatch.method.addInstructions(
+            0,
+            """
+                move-object/from16 v0, p1
+                invoke-static {v0}, LVibeGramEditHistory;->observeMessages(Ljava/util/ArrayList;)V
             """
         )
 
@@ -138,6 +150,31 @@ private val editProcessUpdateArrayFingerprint = Fingerprint(
             method.name == "Y3" &&
             method.parameterTypes.size == 5 &&
             method.returnType == "Z"
+    }
+)
+
+private val editPutMessagesFingerprint = Fingerprint(
+    filters = listOf(
+        methodCall(
+            definingClass = "Lnb7;",
+            name = "h1",
+            parameters = listOf("Ljava/util/ArrayList;", "Z"),
+            returnType = "V"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lnb7;" &&
+            method.name == "m1" &&
+            method.parameterTypes.map { it.toString() } == listOf(
+                "Ljava/util/ArrayList;",
+                "Z",
+                "Z",
+                "I",
+                "Z",
+                "I",
+                "J"
+            ) &&
+            method.returnType == "V"
     }
 )
 

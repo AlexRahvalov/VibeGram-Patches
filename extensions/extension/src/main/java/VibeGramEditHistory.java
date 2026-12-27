@@ -240,6 +240,31 @@ public final class VibeGramEditHistory implements
     }
 
     /**
+     * Called at the top of Lnb7.m1 (MessagesStorage.putMessagesInternal).
+     * Captures text snapshots for messages arriving via background push wake-ups,
+     * getDifference, getChannelDifference, and normal history persistence.
+     */
+    public static void observeMessages(ArrayList<?> messages) {
+        if (!enabled || messages == null || messages.isEmpty()) {
+            return;
+        }
+        try {
+            if (!ensureTlFields()) {
+                return;
+            }
+            int size = messages.size();
+            for (int i = 0; i < size; i++) {
+                Object msg = messages.get(i);
+                if (msg != null) {
+                    captureMessage(msg);
+                }
+            }
+        } catch (Throwable t) {
+            VibeGramLog.warn("edithistory.observeMessages", t);
+        }
+    }
+
+    /**
      * Called at the top of Lx87.Y3 (MessagesController.processUpdateArray).
      * Captures text snapshots from new and edited message updates.
      */
