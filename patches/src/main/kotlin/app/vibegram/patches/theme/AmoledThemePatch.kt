@@ -46,6 +46,17 @@ val amoledThemePatch = patch(
             """
         )
 
+        // Override LaunchActivity cold-start window background to true black when AMOLED
+        // and dark theme (or system night mode before Theme loads) are active.
+        val launchCreateMatch = launchActivityOnCreateFingerprint.matchAll(1..1).single()
+        val setBgIndex = launchCreateMatch.instructionMatches.first().index + 1
+        launchCreateMatch.method.addInstructions(
+            setBgIndex,
+            """
+                invoke-static/range {p0 .. p0}, LVibeGramAmoledTheme;->applyDarkSplashWindow(Landroid/app/Activity;)V
+            """
+        )
+
         val providerColorMatch = themeGetColorProviderFingerprint.matchAll(1..1).single()
         // Lhjb.w0(I, Ldjb;)I has regs=3, ins=2 (v0 local, p0=v1, p1=v2).
         providerColorMatch.method.addInstructions(
@@ -257,5 +268,22 @@ private val createDefaultWallpaperFingerprint = Fingerprint(
             method.name == "Y0" &&
             method.parameterTypes.map { it.toString() } == listOf("Z") &&
             method.returnType == "Landroid/graphics/drawable/Drawable;"
+    }
+)
+
+private val launchActivityOnCreateFingerprint = Fingerprint(
+    filters = listOf(
+        methodCall(
+            definingClass = "Landroid/view/Window;",
+            name = "setBackgroundDrawable",
+            parameters = listOf("Landroid/graphics/drawable/Drawable;"),
+            returnType = "V"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lorg/telegram/ui/LaunchActivity;" &&
+            method.name == "onCreate" &&
+            method.parameterTypes.map { it.toString() } == listOf("Landroid/os/Bundle;") &&
+            method.returnType == "V"
     }
 )
