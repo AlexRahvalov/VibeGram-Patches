@@ -317,40 +317,23 @@ public final class VibeGramEditHistory implements
     ) {
         if (!enabled || chatActivity == null || messageObject == null
                 || items == null || options == null || items.isEmpty() || options.isEmpty()) {
-            android.util.Log.i(
-                    "VibeGram",
-                    "eh.menu.skip enabled=" + enabled
-                            + " items=" + (items != null ? items.size() : -1)
-                            + " opts=" + (options != null ? options.size() : -1)
-            );
             return;
         }
         try {
             if (!ensureOwnerField(messageObject)) {
-                android.util.Log.i("VibeGram", "eh.menu.noOwner");
                 return;
             }
             Object tlMsg = msgObjOwnerField.get(messageObject);
             if (tlMsg == null) {
-                android.util.Log.i("VibeGram", "eh.menu.noTlMsg");
                 return;
             }
             long[] meta = captureMessage(tlMsg);
             if (meta == null) {
-                android.util.Log.i("VibeGram", "eh.menu.noMeta");
                 return;
             }
             long channelId = meta[0];
             int msgId = (int) meta[1];
-            boolean hasHist = VibeGramEditHistoryStore.hasHistory(channelId, msgId);
-            android.util.Log.i(
-                    "VibeGram",
-                    "eh.menu.check hasHist=" + hasHist
-                            + " items=" + items.size()
-                            + " opts=" + options.size()
-                            + " icons=" + (icons != null ? icons.size() : -1)
-            );
-            if (!hasHist) {
+            if (!VibeGramEditHistoryStore.hasHistory(channelId, msgId)) {
                 return;
             }
             if (options.contains(OPTION_EDIT_HISTORY)) {
@@ -358,11 +341,9 @@ public final class VibeGramEditHistory implements
             }
             items.add(VibeGramStrings.pick("История изменений", "Edit history"));
             options.add(OPTION_EDIT_HISTORY);
-            int iconRes = resolveHistoryIcon(chatActivity);
             if (icons != null) {
-                icons.add(iconRes);
+                icons.add(resolveHistoryIcon(chatActivity));
             }
-            android.util.Log.i("VibeGram", "eh.menu.added icon=" + iconRes + " total=" + items.size());
         } catch (Throwable t) {
             VibeGramLog.warn("edithistory.addMenuOption", t);
         }
