@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0-dev.4 (2026-12-28)
+
+### Added
+- Run VibeGramKeepAliveService automatically when Background Notifications is enabled (independent of Edit History).
+- Step-by-step post-login notification setup wizard (POST_NOTIFICATIONS -> Battery -> Autostart -> Channel/Silent Mode), opening specific muted channels and re-checking on return.
+- "Test notification" button in Chats -> Notifications settings to verify sound & vibration.
+
+### Fixed
+- Apply Telegram pushService/pushConnection prefs once instead of overriding user choices on every launch, and disable/stop keep-alive service when toggled off.
+- Open OEM Autostart settings directly without resolveActivity gating on Android 11+.
+
 ## 1.3.0-dev.3 (2026-12-28)
 
 ### Fixed
