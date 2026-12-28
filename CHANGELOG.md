@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0-dev.5 (2026-12-28)
+
+### Fixed
+- Wait for Telegram account login completion inside LaunchActivity before starting the notification setup wizard.
+
 ## 1.3.0-dev.4 (2026-12-28)
 
 ### Added
