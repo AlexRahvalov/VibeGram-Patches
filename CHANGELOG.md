@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0-dev.6 (2026-12-28)
+
+### Fixed
+- Resolved R8-minified FileProvider.getUriForFile by method signature so Share settings (JSON) attaches the actual .json file instead of falling back to plain text.
+
 ## 1.2.0-dev.5 (2026-12-28)
 
 ### Fixed
