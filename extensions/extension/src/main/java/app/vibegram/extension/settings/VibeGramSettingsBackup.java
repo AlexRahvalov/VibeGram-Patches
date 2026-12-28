@@ -49,7 +49,7 @@ public final class VibeGramSettingsBackup {
             JSONObject settingsObj = new JSONObject();
             Map<String, Object> all = new LinkedHashMap<String, Object>();
             java.util.List<VibeGramSettingsCategory> categories =
-                    VibeGramSettingsRegistry.getCategories(context);
+                    VibeGramSettingsRegistry.getCategories();
             for (int c = 0; c < categories.size(); c++) {
                 java.util.List<VibeGramSettingsSection> sections =
                         categories.get(c).getSections();
