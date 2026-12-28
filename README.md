@@ -10,7 +10,8 @@ An independently developed, modular Morphe patch suite for Telegram Android (`or
 
 | Patch | Bundle default | Toggle default | Summary |
 |---|---|---|---|
-| **VibeGram Settings** | On | — | Multi-level native settings hub (*Ghost Mode*, *Content*, *Appearance*, *About*) with live EN/RU localization, patch version, prefilled GitHub bug report, safe diagnostics copy, and live settings reset with confirmation dialog. |
+| **VibeGram Settings** | On | — | Multi-level native settings hub (*Ghost Mode*, *Content*, *Appearance*, *Notifications*, *About*) with live EN/RU localization, JSON settings backup/restore, patch version, prefilled GitHub bug report, safe diagnostics copy, and live settings reset with confirmation dialog. |
+| **Background Notifications** | On | On | Maintains background message delivery without Google FCM (`pushService`, `pushConnection`, `VibeGramKeepAliveService`), upgrades newly created message channels to `IMPORTANCE_HIGH` (out-of-the-box sound, vibration, and pop-up alerts), and adds a dedicated *Notifications* category with a post-login permission wizard and test alert. |
 | **AMOLED Theme** | On | On | True-black (`#000000`) AMOLED palette, `#0E0E0E` OLED cards, and pure-black chat wallpaper with a subtle neutral doodle pattern whenever a dark Telegram theme is active. |
 | **Ghost Mode** | On | Off | Blocks outgoing read receipts, typing status, story views, and online status; pushes offline on enable and immediately restores online on disable; displays real last seen time in self profile; supports deferred sending (`10 / 15 / 30s`). |
 | **Ghost Mode Indicator** | On | On *(when Ghost Mode is on)* | Independent patch adding a live `👻` indicator in Chats (`Telegram 👻`), Contacts, Settings, and self Profile without replacing custom emoji statuses. |

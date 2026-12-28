@@ -9,21 +9,25 @@ import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.vibegram.patches.settings.vibeGramSettingsPatch
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import org.w3c.dom.Element
 
 /**
- * Keeps Telegram's built-in pushService ("Restart on close") and pushConnection
- * ("Background connection") enabled for patched APKs without Google FCM, and
- * prompts once on startup to grant unrestricted battery & OEM Autostart permissions.
+ * Keeps Telegram background notifications active without Google FCM, upgrades newly
+ * created non-muted message channels to IMPORTANCE_HIGH (sound, vibration, and heads-up
+ * pop-up out of the box), registers a dedicated top-level "Notifications" category in
+ * VibeGram Settings, and runs a post-login setup wizard for Android/HyperOS permissions.
  *
  * Verified against Telegram Android org.telegram.messenger 13.4.6 (build 74211):
+ * - Lorg/telegram/messenger/a;->onCreate()V
  * - Lorg/telegram/tgnet/ConnectionsManager;->isPushConnectionEnabled()Z
  * - Lorg/telegram/ui/LaunchActivity;->onCreate(Landroid/os/Bundle;)V
+ * - Lsm7;->e0(JJLjava/lang/String;[JILandroid/net/Uri;IZZZI)Ljava/lang/String;
  */
 @Suppress("unused")
 val backgroundNotificationsPatch = patch(
     name = "Background Notifications",
-    description = "Keep Telegram background notification service active and prompt for unrestricted battery and Autostart on first launch.",
+    description = "Enable background notifications without FCM, high-priority sound/vibration/pop-up channels, and a dedicated Notifications settings section.",
     default = true
 ) {
     compatibleWith(
@@ -65,6 +69,17 @@ val backgroundNotificationsPatch = patch(
             setBgIndex,
             """
                 invoke-static/range {p0 .. p0}, LVibeGramBackgroundNotifications;->maybePromptOnLaunch(Landroid/app/Activity;)V
+            """
+        )
+
+        val channelCreateMatch = messageChannelCreateFingerprint.matchAll(1..1).single()
+        val createInsnMatch = channelCreateMatch.instructionMatches.last()
+        val createInsn = createInsnMatch.instruction as FiveRegisterInstruction
+        val channelReg = createInsn.registerD
+        channelCreateMatch.method.addInstructions(
+            createInsnMatch.index,
+            """
+                invoke-static {v$channelReg}, LVibeGramBackgroundNotifications;->tuneChannelBeforeCreate(Landroid/app/NotificationChannel;)V
             """
         )
 
@@ -165,5 +180,22 @@ private val bgNotifLaunchOnCreateFingerprint = Fingerprint(
             method.name == "onCreate" &&
             method.parameterTypes.map { it.toString() } == listOf("Landroid/os/Bundle;") &&
             method.returnType == "V"
+    }
+)
+
+private val messageChannelCreateFingerprint = Fingerprint(
+    filters = listOf(
+        string("create new channel "),
+        methodCall(
+            definingClass = "Landroid/app/NotificationManager;",
+            name = "createNotificationChannel",
+            parameters = listOf("Landroid/app/NotificationChannel;"),
+            returnType = "V"
+        )
+    ),
+    custom = { method, classDef ->
+        classDef.type == "Lsm7;" &&
+            method.name == "e0" &&
+            method.returnType == "Ljava/lang/String;"
     }
 )

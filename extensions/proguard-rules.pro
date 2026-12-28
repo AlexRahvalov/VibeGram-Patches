@@ -34,7 +34,9 @@
 -keep class VibeGramEditHistory$* { *; }
 -keep class VibeGramEditHistoryScreen { *; }
 -keep class VibeGramKeepAliveService { *; }
+-keep class VibeGramNotificationsGroupScreen { *; }
 -keep class VibeGramBackgroundNotifications { *; }
+-keep class VibeGramBackgroundNotifications$* { *; }
 -keep class VibeGramEditHistoryStore { *; }
 -keep class VibeGramEditHistoryStore$* { *; }
 -keep class app.vibegram.extension.settings.** { *; }
