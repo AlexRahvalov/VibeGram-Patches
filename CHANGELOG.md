@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0-dev.3 (2026-12-28)
+
+### Changed
+- Unified JSON settings export into a single Export settings (JSON) action with a native choice dialog (Save to Download/Telegram/VibeGram/config or Share file).
+
 ## 1.2.0-dev.2 (2026-12-28)
 
 ### Added
