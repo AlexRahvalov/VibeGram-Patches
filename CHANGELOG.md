@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 (2026-12-28)
+
+### Added
+- JSON settings export and import under VibeGram Settings -> About -> Backup, with an export choice dialog (Save to Download/Telegram/VibeGram/config or Share file via FileProvider cache), typed key allowlist validation, and live module reload.
+- Actual Telegram version with mismatch warning, active module count, copy-on-tap patch version, Changelog/Repository links, and last backup timestamp in About.
+
 ## 1.1.0 (2026-12-27)
 
 ### Added
