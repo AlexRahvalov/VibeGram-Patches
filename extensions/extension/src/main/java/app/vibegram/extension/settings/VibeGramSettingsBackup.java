@@ -229,8 +229,9 @@ public final class VibeGramSettingsBackup {
     }
 
     /**
-     * Writes the exported JSON into a temporary file in app cache and exposes it via
-     * Telegram's FileProvider so sharing never leaves extra copies in Download/.
+     * Writes the exported JSON into a temporary file under filesDir/cache (matching
+     * Telegram's provider_paths.xml <files-path name="cache" path="/cache/"/>) and exposes it
+     * via Telegram's FileProvider so sharing sends an actual .json file without polluting Download/.
      */
     public static Uri createShareableTempUri(Context context, String fileName) {
         if (context == null) {
@@ -240,14 +241,28 @@ public final class VibeGramSettingsBackup {
         if (json == null) {
             return null;
         }
-        File cacheDir = context.getCacheDir();
-        if (cacheDir == null) {
+        File filesDir = context.getFilesDir();
+        if (filesDir == null) {
             return null;
+        }
+        File shareDir = new File(filesDir, "cache");
+        if (!shareDir.exists() && !shareDir.mkdirs()) {
+            return null;
+        }
+        File[] oldFiles = shareDir.listFiles();
+        if (oldFiles != null) {
+            for (int i = 0; i < oldFiles.length; i++) {
+                File f = oldFiles[i];
+                if (f != null && f.isFile() && f.getName().startsWith("vibegram-settings-")
+                        && f.getName().endsWith(".json")) {
+                    f.delete();
+                }
+            }
         }
         String safeName = (fileName != null && fileName.length() > 0)
                 ? fileName
                 : buildSuggestedFileName();
-        File tempFile = new File(cacheDir, safeName);
+        File tempFile = new File(shareDir, safeName);
         FileOutputStream fos = null;
         try {
             fos = new FileOutputStream(tempFile, false);
