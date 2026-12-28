@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0-dev.1 (2026-12-28)
+
+### Added
+- Added JSON settings export and import under VibeGram Settings -> About -> Backup using Android's system file picker, with confirmation before overwrite and live reload across all modules.
+
 ## 1.1.0 (2026-12-27)
 
 ### Added
