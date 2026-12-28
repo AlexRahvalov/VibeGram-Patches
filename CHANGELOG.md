@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0-dev.9 (2026-12-28)
+
+### Added
+- Automatic fallback to Telegram's native Keep-Alive NotificationsService (promoted to a quiet Foreground Service with AlarmManager restart) + Background Connection when Custom API Credentials are patched or when FCM registration is turned down by Telegram's server.
+- Delivery mode selector (Auto / Keep-Alive / FCM only), background permission shortcuts, and live active transport status under Content -> Notifications.
+
 ## 1.3.0-dev.8 (2026-12-28)
 
 ### Changed
