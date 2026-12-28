@@ -1,4 +1,6 @@
 import android.app.Activity;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -17,6 +19,7 @@ import app.vibegram.extension.settings.VibeGramSettingsRegistry;
 import app.vibegram.extension.settings.VibeGramSettingsStore;
 import app.vibegram.extension.settings.VibeGramStrings;
 import java.lang.reflect.Method;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -33,8 +36,10 @@ public final class VibeGramBackgroundNotifications implements
         VibeGramSettingsRegistry.DiagnosticProvider {
     public static final String PREF_KEY = "background_notifications_enabled";
     private static final String KEY_STARTUP_PROMPTED = "bg_notif_startup_prompted";
+    private static final String KEY_NOTIF_CHANNEL_PROMPTED = "bg_notif_channel_prompted";
     private static final String ACTION_BATTERY_KEY = "bg_notif_battery";
     private static final String ACTION_AUTOSTART_KEY = "bg_notif_autostart";
+    private static final String ACTION_SYS_NOTIF_KEY = "bg_notif_system_settings";
     private static final boolean DEFAULT_ENABLED = true;
 
     private static final VibeGramBackgroundNotifications INSTANCE =
@@ -148,6 +153,39 @@ public final class VibeGramBackgroundNotifications implements
                         }
                 )
         );
+
+        VibeGramSettingsRegistry.registerSectionItem(
+                VibeGramSettingsRegistry.CATEGORY_CHATS,
+                "vibegram_content_notifications",
+                50,
+                VibeGramStrings.text("Уведомления", "Notifications"),
+                null,
+                VibeGramSettingItem.action(
+                        ACTION_SYS_NOTIF_KEY,
+                        VibeGramStrings.text(
+                                "Системные уведомления (звук и вибрация)",
+                                "System notifications (sound & vibration)"
+                        ),
+                        new VibeGramSettingItem.ValueProvider() {
+                            @Override
+                            public CharSequence getValue(Context ctx) {
+                                if (!areNotificationsEnabled(ctx)) {
+                                    return VibeGramStrings.pick("Выкл", "Off");
+                                }
+                                if (hasMutedMessageChannels(ctx)) {
+                                    return VibeGramStrings.pick("Без звука", "Muted");
+                                }
+                                return VibeGramStrings.pick("Открыть", "Open");
+                            }
+                        },
+                        new VibeGramSettingItem.OnActionClickListener() {
+                            @Override
+                            public void onClick(Context ctx, Runnable refreshList) {
+                                openAppNotificationSettings(ctx);
+                            }
+                        }
+                )
+        );
     }
 
     public static boolean isEnabled() {
@@ -155,8 +193,9 @@ public final class VibeGramBackgroundNotifications implements
     }
 
     /**
-     * Called from LaunchActivity.onCreate(). On first launch, if battery optimization is
-     * still restricting Telegram, prompts the user once to grant Unrestricted battery and Autostart.
+     * Called from LaunchActivity.onCreate(). Prompts once on startup when battery
+     * optimization is restricting Telegram, or when system notification channels
+     * for messages are disabled or muted (no sound/vibration).
      */
     public static void maybePromptOnLaunch(final Activity activity) {
         if (!enabled || activity == null || promptedThisSession) {
@@ -164,25 +203,64 @@ public final class VibeGramBackgroundNotifications implements
         }
         promptedThisSession = true;
         try {
-            if (isIgnoringBatteryOptimizations(activity)) {
-                return;
-            }
-            if (VibeGramSettingsStore.getBoolean(activity, KEY_STARTUP_PROMPTED, false)) {
-                return;
-            }
             Window window = activity.getWindow();
             View decor = window != null ? window.getDecorView() : null;
             if (decor == null) {
                 return;
             }
+            final boolean needBatteryPrompt = !isIgnoringBatteryOptimizations(activity)
+                    && !VibeGramSettingsStore.getBoolean(activity, KEY_STARTUP_PROMPTED, false);
+            final boolean needChannelPrompt = (!areNotificationsEnabled(activity)
+                    || hasMutedMessageChannels(activity))
+                    && !VibeGramSettingsStore.getBoolean(activity, KEY_NOTIF_CHANNEL_PROMPTED, false);
+            if (!needBatteryPrompt && !needChannelPrompt) {
+                return;
+            }
             decor.postDelayed(new Runnable() {
                 @Override
                 public void run() {
-                    showStartupPermissionDialog(activity);
+                    if (needBatteryPrompt) {
+                        showStartupPermissionDialog(activity);
+                    } else {
+                        showNotificationChannelDialog(activity);
+                    }
                 }
             }, 1200L);
         } catch (Throwable t) {
             VibeGramLog.warn("bgnotif.maybePrompt", t);
+        }
+    }
+
+    private static void showNotificationChannelDialog(final Activity activity) {
+        if (activity == null || activity.isFinishing()) {
+            return;
+        }
+        try {
+            VibeGramLocale.install();
+            VibeGramSettingsStore.setBoolean(activity, KEY_NOTIF_CHANNEL_PROMPTED, true);
+            String title = VibeGramStrings.pick(
+                    "Звук и вибрация уведомлений",
+                    "Notification sound & vibration"
+            );
+            String message = VibeGramStrings.pick(
+                    "В системных настройках Telegram отключены звук, вибрация или уведомления. Включите их в разделе «Уведомления» (и проверьте «Тихий режим» на HyperOS).",
+                    "System notification sound, vibration, or alerts are disabled for Telegram. Enable them in Notification settings (and check Silent mode on HyperOS)."
+            );
+            VibeGramDialogs.showConfirm(
+                    activity,
+                    title,
+                    message,
+                    VibeGramStrings.pick("Настроить", "Configure"),
+                    VibeGramStrings.pick("Позже", "Later"),
+                    new Runnable() {
+                        @Override
+                        public void run() {
+                            openAppNotificationSettings(activity);
+                        }
+                    }
+            );
+        } catch (Throwable t) {
+            VibeGramLog.warn("bgnotif.channelDialog", t);
         }
     }
 
@@ -347,6 +425,90 @@ public final class VibeGramBackgroundNotifications implements
             target.startActivity(details);
         } catch (Throwable t) {
             VibeGramLog.warn("bgnotif.autostartFallback", t);
+        }
+    }
+
+    private static boolean areNotificationsEnabled(Context context) {
+        if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+            return true;
+        }
+        try {
+            NotificationManager nm =
+                    (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            return nm == null || nm.areNotificationsEnabled();
+        } catch (Throwable t) {
+            VibeGramLog.warn("bgnotif.notifEnabledCheck", t);
+            return true;
+        }
+    }
+
+    private static boolean hasMutedMessageChannels(Context context) {
+        if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return false;
+        }
+        try {
+            NotificationManager nm =
+                    (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) {
+                return false;
+            }
+            List<NotificationChannel> channels = nm.getNotificationChannels();
+            if (channels == null) {
+                return false;
+            }
+            for (int i = 0; i < channels.size(); i++) {
+                NotificationChannel ch = channels.get(i);
+                if (ch == null) {
+                    continue;
+                }
+                String id = ch.getId();
+                if (id == null || id.startsWith("vibegram_")) {
+                    continue;
+                }
+                if (!id.contains("_private_") && !id.contains("_groups_")) {
+                    continue;
+                }
+                if (ch.getImportance() < NotificationManager.IMPORTANCE_DEFAULT
+                        || ch.getSound() == null
+                        || !ch.shouldVibrate()) {
+                    return true;
+                }
+            }
+        } catch (Throwable t) {
+            VibeGramLog.warn("bgnotif.channelCheck", t);
+        }
+        return false;
+    }
+
+    private static void openAppNotificationSettings(Context context) {
+        Activity activity = VibeGramSettingsRegistry.getHostActivity();
+        Context target = activity != null ? activity : context;
+        if (target == null) {
+            return;
+        }
+        String pkg = target.getPackageName();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                intent.putExtra(Settings.EXTRA_APP_PACKAGE, pkg);
+                if (!(target instanceof Activity)) {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                }
+                target.startActivity(intent);
+                return;
+            } catch (Throwable t) {
+                VibeGramLog.warn("bgnotif.openNotifSettings", t);
+            }
+        }
+        try {
+            Intent details = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            details.setData(Uri.parse("package:" + pkg));
+            if (!(target instanceof Activity)) {
+                details.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            }
+            target.startActivity(details);
+        } catch (Throwable t) {
+            VibeGramLog.warn("bgnotif.openNotifFallback", t);
         }
     }
 
