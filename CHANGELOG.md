@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0-dev.8 (2026-12-28)
+
+### Changed
+- Replace custom background service/wizard notification workarounds with native Google Firebase Push (FCM) registration repair (X-Android-Cert official SHA-1 restoration) and live FCM registration status under Content settings.
+
 ## 1.3.0-dev.7 (2026-12-28)
 
 ### Fixed
