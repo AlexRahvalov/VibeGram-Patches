@@ -1,4 +1,5 @@
 import android.app.Activity;
+import android.app.Application;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.ComponentName;
@@ -8,6 +9,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.view.View;
@@ -48,6 +50,8 @@ public final class VibeGramBackgroundNotifications implements
     private static volatile boolean initialized;
     private static volatile boolean enabled = DEFAULT_ENABLED;
     private static volatile boolean promptedThisSession;
+    private static volatile boolean pendingChannelPromptAfterReturn;
+    private static volatile boolean lifecycleHookRegistered;
 
     private VibeGramBackgroundNotifications() {
     }
@@ -211,16 +215,20 @@ public final class VibeGramBackgroundNotifications implements
             final boolean needBatteryPrompt = !isIgnoringBatteryOptimizations(activity)
                     && !VibeGramSettingsStore.getBoolean(activity, KEY_STARTUP_PROMPTED, false);
             final boolean needChannelPrompt = (!areNotificationsEnabled(activity)
-                    || hasMutedMessageChannels(activity))
+                    || hasMutedMessageChannels(activity)
+                    || isXiaomiDevice())
                     && !VibeGramSettingsStore.getBoolean(activity, KEY_NOTIF_CHANNEL_PROMPTED, false);
             if (!needBatteryPrompt && !needChannelPrompt) {
                 return;
+            }
+            if (needBatteryPrompt && needChannelPrompt) {
+                registerReturnLifecycleHook(activity.getApplication());
             }
             decor.postDelayed(new Runnable() {
                 @Override
                 public void run() {
                     if (needBatteryPrompt) {
-                        showStartupPermissionDialog(activity);
+                        showStartupPermissionDialog(activity, needChannelPrompt);
                     } else {
                         showNotificationChannelDialog(activity);
                     }
@@ -229,6 +237,59 @@ public final class VibeGramBackgroundNotifications implements
         } catch (Throwable t) {
             VibeGramLog.warn("bgnotif.maybePrompt", t);
         }
+    }
+
+    private static void registerReturnLifecycleHook(Application app) {
+        if (app == null || lifecycleHookRegistered) {
+            return;
+        }
+        lifecycleHookRegistered = true;
+        app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+            @Override
+            public void onActivityCreated(Activity a, Bundle savedInstanceState) {
+            }
+
+            @Override
+            public void onActivityStarted(Activity a) {
+            }
+
+            @Override
+            public void onActivityResumed(final Activity a) {
+                if (!pendingChannelPromptAfterReturn || a == null || a.isFinishing()) {
+                    return;
+                }
+                if (!a.getClass().getName().endsWith("LaunchActivity")) {
+                    return;
+                }
+                pendingChannelPromptAfterReturn = false;
+                Window w = a.getWindow();
+                View d = w != null ? w.getDecorView() : null;
+                if (d != null) {
+                    d.postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            showNotificationChannelDialog(a);
+                        }
+                    }, 600L);
+                }
+            }
+
+            @Override
+            public void onActivityPaused(Activity a) {
+            }
+
+            @Override
+            public void onActivityStopped(Activity a) {
+            }
+
+            @Override
+            public void onActivitySaveInstanceState(Activity a, Bundle outState) {
+            }
+
+            @Override
+            public void onActivityDestroyed(Activity a) {
+            }
+        });
     }
 
     private static void showNotificationChannelDialog(final Activity activity) {
@@ -242,10 +303,15 @@ public final class VibeGramBackgroundNotifications implements
                     "Звук и вибрация уведомлений",
                     "Notification sound & vibration"
             );
-            String message = VibeGramStrings.pick(
-                    "В системных настройках Telegram отключены звук, вибрация или уведомления. Включите их в разделе «Уведомления» (и проверьте «Тихий режим» на HyperOS).",
-                    "System notification sound, vibration, or alerts are disabled for Telegram. Enable them in Notification settings (and check Silent mode on HyperOS)."
-            );
+            String message = isXiaomiDevice()
+                    ? VibeGramStrings.pick(
+                            "На Xiaomi/HyperOS после установки в разделе «Уведомления» часто включён «Тихий режим» (без звука и вибрации). Откройте настройки и включите звук и вибрацию.",
+                            "On Xiaomi/HyperOS, newly installed apps often have 'Silent mode' enabled (no sound or vibration). Open Notification settings and enable sound and vibration."
+                    )
+                    : VibeGramStrings.pick(
+                            "В системных настройках Telegram отключены звук, вибрация или уведомления. Включите их в разделе «Уведомления».",
+                            "System notification sound, vibration, or alerts are disabled for Telegram. Enable them in Notification settings."
+                    );
             VibeGramDialogs.showConfirm(
                     activity,
                     title,
@@ -264,7 +330,10 @@ public final class VibeGramBackgroundNotifications implements
         }
     }
 
-    private static void showStartupPermissionDialog(final Activity activity) {
+    private static void showStartupPermissionDialog(
+            final Activity activity,
+            final boolean promptChannelOnReturn
+    ) {
         if (activity == null || activity.isFinishing()) {
             return;
         }
@@ -293,6 +362,9 @@ public final class VibeGramBackgroundNotifications implements
                     new Runnable() {
                         @Override
                         public void run() {
+                            if (promptChannelOnReturn) {
+                                pendingChannelPromptAfterReturn = true;
+                            }
                             if (isXiaomiDevice()) {
                                 openAutostartSettings(activity);
                             }
