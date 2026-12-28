@@ -14,6 +14,7 @@ import app.vibegram.extension.settings.VibeGramStrings;
 public final class VibeGramSponsoredMessages implements
         VibeGramSettingItem.OnToggleListener,
         VibeGramSettingsRegistry.ResetListener,
+        VibeGramSettingsRegistry.ReloadListener,
         VibeGramSettingsRegistry.DiagnosticProvider {
     public static final String PREF_KEY = "hide_sponsored_messages";
     private static final boolean DEFAULT_ENABLED = true;
@@ -36,6 +37,7 @@ public final class VibeGramSponsoredMessages implements
 
         VibeGramSettingsRegistry.registerPatchModule("hide_sponsored_messages");
         VibeGramSettingsRegistry.registerResetListener(INSTANCE);
+        VibeGramSettingsRegistry.registerReloadListener(INSTANCE);
         VibeGramSettingsRegistry.registerDiagnosticProvider(INSTANCE);
         VibeGramSettingsRegistry.ensureChatsCategory();
 
@@ -69,6 +71,11 @@ public final class VibeGramSponsoredMessages implements
     @Override
     public void onReset(Context context) {
         enabled = DEFAULT_ENABLED;
+    }
+
+    @Override
+    public void onSettingsImported(Context context) {
+        enabled = VibeGramSettingsStore.getBoolean(context, PREF_KEY, DEFAULT_ENABLED);
     }
 
     @Override

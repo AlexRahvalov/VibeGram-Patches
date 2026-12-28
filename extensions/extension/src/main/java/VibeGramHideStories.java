@@ -14,6 +14,7 @@ import app.vibegram.extension.settings.VibeGramStrings;
 public final class VibeGramHideStories implements
         VibeGramSettingItem.OnToggleListener,
         VibeGramSettingsRegistry.ResetListener,
+        VibeGramSettingsRegistry.ReloadListener,
         VibeGramSettingsRegistry.DiagnosticProvider {
     public static final String PREF_KEY = "hide_stories";
     private static final boolean DEFAULT_ENABLED = false;
@@ -36,6 +37,7 @@ public final class VibeGramHideStories implements
 
         VibeGramSettingsRegistry.registerPatchModule("hide_stories");
         VibeGramSettingsRegistry.registerResetListener(INSTANCE);
+        VibeGramSettingsRegistry.registerReloadListener(INSTANCE);
         VibeGramSettingsRegistry.registerDiagnosticProvider(INSTANCE);
         VibeGramSettingsRegistry.ensureChatsCategory();
 
@@ -76,6 +78,11 @@ public final class VibeGramHideStories implements
     @Override
     public void onReset(Context context) {
         enabled = DEFAULT_ENABLED;
+    }
+
+    @Override
+    public void onSettingsImported(Context context) {
+        enabled = VibeGramSettingsStore.getBoolean(context, PREF_KEY, DEFAULT_ENABLED);
     }
 
     @Override

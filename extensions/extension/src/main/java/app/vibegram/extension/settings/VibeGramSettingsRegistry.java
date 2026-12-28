@@ -49,6 +49,15 @@ public final class VibeGramSettingsRegistry {
         void onReset(Context context);
     }
 
+    public interface ReloadListener {
+        void onSettingsImported(Context context);
+    }
+
+    public interface BackupActionHandler {
+        void onExportRequested(Context context, Runnable refreshList);
+        void onImportRequested(Context context, Runnable refreshList);
+    }
+
     public interface DiagnosticProvider {
         void appendDiagnostics(Context context, StringBuilder sb);
     }
@@ -62,6 +71,7 @@ public final class VibeGramSettingsRegistry {
             new LinkedHashMap<String, MutableCategory>();
     private static final Set<String> REGISTERED_MODULES = new LinkedHashSet<String>();
     private static final List<ResetListener> RESET_LISTENERS = new ArrayList<ResetListener>();
+    private static final List<ReloadListener> RELOAD_LISTENERS = new ArrayList<ReloadListener>();
     private static final List<DiagnosticProvider> DIAGNOSTIC_PROVIDERS =
             new ArrayList<DiagnosticProvider>();
 
@@ -70,6 +80,7 @@ public final class VibeGramSettingsRegistry {
     private static volatile VibeGramSettingsCategory.ScreenFactory chatsScreenFactory;
     private static volatile VibeGramSettingsCategory.ScreenFactory appearanceScreenFactory;
     private static volatile ConfirmResetHandler confirmResetHandler;
+    private static volatile BackupActionHandler backupActionHandler;
     private static volatile WeakReference<Activity> hostActivityRef;
     private static volatile boolean resetFeedbackShown;
     private static volatile boolean diagnosticsCopiedShown;
@@ -169,6 +180,48 @@ public final class VibeGramSettingsRegistry {
                 }
         ));
 
+        List<VibeGramSettingItem> backupItems = new ArrayList<VibeGramSettingItem>();
+        backupItems.add(VibeGramSettingItem.action(
+                "vibegram_about_export_json",
+                VibeGramStrings.text("Экспорт настроек (JSON)", "Export settings (JSON)"),
+                new VibeGramSettingItem.ValueProvider() {
+                    @Override
+                    public CharSequence getValue(Context context) {
+                        return "JSON";
+                    }
+                },
+                new VibeGramSettingItem.OnActionClickListener() {
+                    @Override
+                    public void onClick(Context context, Runnable refreshList) {
+                        clearFeedbackFlags();
+                        BackupActionHandler handler = backupActionHandler;
+                        if (handler != null) {
+                            handler.onExportRequested(context, refreshList);
+                        }
+                    }
+                }
+        ));
+        backupItems.add(VibeGramSettingItem.action(
+                "vibegram_about_import_json",
+                VibeGramStrings.text("Импорт настроек (JSON)", "Import settings (JSON)"),
+                new VibeGramSettingItem.ValueProvider() {
+                    @Override
+                    public CharSequence getValue(Context context) {
+                        return "JSON";
+                    }
+                },
+                new VibeGramSettingItem.OnActionClickListener() {
+                    @Override
+                    public void onClick(Context context, Runnable refreshList) {
+                        clearFeedbackFlags();
+                        BackupActionHandler handler = backupActionHandler;
+                        if (handler != null) {
+                            handler.onImportRequested(context, refreshList);
+                        }
+                    }
+                }
+        ));
+
         List<VibeGramSettingItem> resetItems = new ArrayList<VibeGramSettingItem>();
         resetItems.add(VibeGramSettingItem.action(
                 "vibegram_about_reset",
@@ -229,6 +282,16 @@ public final class VibeGramSettingsRegistry {
                 feedbackItems
         ));
         sections.add(new VibeGramSettingsSection(
+                "vibegram_about_backup",
+                25,
+                VibeGramStrings.text("Резервная копия", "Backup"),
+                VibeGramStrings.text(
+                        "Сохраняет и восстанавливает только настройки VibeGram в JSON (без аккаунтов, переписок и API-ключей).",
+                        "Exports and restores VibeGram settings only as JSON (no accounts, chats, or API keys)."
+                ),
+                backupItems
+        ));
+        sections.add(new VibeGramSettingsSection(
                 "vibegram_about_reset",
                 30,
                 VibeGramStrings.text("Сброс", "Reset"),
@@ -255,6 +318,10 @@ public final class VibeGramSettingsRegistry {
 
     public static void setConfirmResetHandler(ConfirmResetHandler handler) {
         confirmResetHandler = handler;
+    }
+
+    public static void setBackupActionHandler(BackupActionHandler handler) {
+        backupActionHandler = handler;
     }
 
     public static void registerPatchModule(String moduleId) {
@@ -289,6 +356,17 @@ public final class VibeGramSettingsRegistry {
         }
     }
 
+    public static void registerReloadListener(ReloadListener listener) {
+        if (listener == null) {
+            return;
+        }
+        synchronized (LOCK) {
+            if (!RELOAD_LISTENERS.contains(listener)) {
+                RELOAD_LISTENERS.add(listener);
+            }
+        }
+    }
+
     public static void registerDiagnosticProvider(DiagnosticProvider provider) {
         if (provider == null) {
             return;
@@ -319,6 +397,20 @@ public final class VibeGramSettingsRegistry {
                 snapshot.get(i).onReset(context);
             } catch (Throwable t) {
                 VibeGramLog.warn("registry.onReset", t);
+            }
+        }
+    }
+
+    public static void reloadAllSettings(Context context) {
+        List<ReloadListener> snapshot;
+        synchronized (LOCK) {
+            snapshot = new ArrayList<ReloadListener>(RELOAD_LISTENERS);
+        }
+        for (int i = 0; i < snapshot.size(); i++) {
+            try {
+                snapshot.get(i).onSettingsImported(context);
+            } catch (Throwable t) {
+                VibeGramLog.warn("registry.onReload", t);
             }
         }
     }

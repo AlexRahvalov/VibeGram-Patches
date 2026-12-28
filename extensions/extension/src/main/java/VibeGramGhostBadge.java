@@ -26,6 +26,7 @@ import org.telegram.ui.ActionBar.e;
  */
 public final class VibeGramGhostBadge implements
         VibeGramSettingsRegistry.ResetListener,
+        VibeGramSettingsRegistry.ReloadListener,
         VibeGramSettingsRegistry.DiagnosticProvider,
         Runnable {
     public static final String KEY_SHOW_GHOST_BADGE = "ghost_show_badge";
@@ -80,6 +81,7 @@ public final class VibeGramGhostBadge implements
 
         VibeGramSettingsRegistry.registerPatchModule("ghost_mode_indicator");
         VibeGramSettingsRegistry.registerResetListener(INSTANCE);
+        VibeGramSettingsRegistry.registerReloadListener(INSTANCE);
         VibeGramSettingsRegistry.registerDiagnosticProvider(INSTANCE);
         VibeGramGhostMode.registerStateListener(INSTANCE);
         VibeGramSettingsRegistry.ensureAppearanceCategory();
@@ -456,6 +458,16 @@ public final class VibeGramGhostBadge implements
     @Override
     public void onReset(Context context) {
         showGhostBadge = DEFAULT_ENABLED;
+        refreshGhostBadgesNow();
+    }
+
+    @Override
+    public void onSettingsImported(Context context) {
+        showGhostBadge = VibeGramSettingsStore.getBoolean(
+                context,
+                KEY_SHOW_GHOST_BADGE,
+                DEFAULT_ENABLED
+        );
         refreshGhostBadgesNow();
     }
 

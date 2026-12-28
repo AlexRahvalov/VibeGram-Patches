@@ -13,6 +13,7 @@ import app.vibegram.extension.settings.VibeGramStrings;
  */
 public final class VibeGramContentRestrictions implements
         VibeGramSettingsRegistry.ResetListener,
+        VibeGramSettingsRegistry.ReloadListener,
         VibeGramSettingsRegistry.DiagnosticProvider {
     public static final String KEY_COPY_FORWARD = "unlock_copy_forward";
     public static final String KEY_SCREENSHOTS = "unlock_screenshots";
@@ -47,6 +48,7 @@ public final class VibeGramContentRestrictions implements
 
         VibeGramSettingsRegistry.registerPatchModule("unlock_content_restrictions");
         VibeGramSettingsRegistry.registerResetListener(INSTANCE);
+        VibeGramSettingsRegistry.registerReloadListener(INSTANCE);
         VibeGramSettingsRegistry.registerDiagnosticProvider(INSTANCE);
         VibeGramSettingsRegistry.ensureChatsCategory();
 
@@ -106,6 +108,20 @@ public final class VibeGramContentRestrictions implements
     public void onReset(Context context) {
         copyForwardUnlocked = DEFAULT_ENABLED;
         screenshotsUnlocked = DEFAULT_ENABLED;
+    }
+
+    @Override
+    public void onSettingsImported(Context context) {
+        copyForwardUnlocked = VibeGramSettingsStore.getBoolean(
+                context,
+                KEY_COPY_FORWARD,
+                DEFAULT_ENABLED
+        );
+        screenshotsUnlocked = VibeGramSettingsStore.getBoolean(
+                context,
+                KEY_SCREENSHOTS,
+                DEFAULT_ENABLED
+        );
     }
 
     @Override

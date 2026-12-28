@@ -29,6 +29,7 @@ public final class VibeGramAmoledTheme implements
         VibeGramSettingItem.ValueProvider,
         VibeGramSettingsCategory.ScreenFactory,
         VibeGramSettingsRegistry.ResetListener,
+        VibeGramSettingsRegistry.ReloadListener,
         VibeGramSettingsRegistry.DiagnosticProvider {
     public static final String PREF_KEY = "amoled_theme";
     private static final boolean DEFAULT_ENABLED = true;
@@ -80,6 +81,7 @@ public final class VibeGramAmoledTheme implements
 
         VibeGramSettingsRegistry.registerPatchModule("amoled_theme");
         VibeGramSettingsRegistry.registerResetListener(INSTANCE);
+        VibeGramSettingsRegistry.registerReloadListener(INSTANCE);
         VibeGramSettingsRegistry.registerDiagnosticProvider(INSTANCE);
         VibeGramSettingsRegistry.setThemeModeProvider(INSTANCE);
         VibeGramSettingsRegistry.ensureAppearanceCategory();
@@ -131,6 +133,12 @@ public final class VibeGramAmoledTheme implements
     @Override
     public void onReset(Context context) {
         enabled = DEFAULT_ENABLED;
+        applyThemeLive();
+    }
+
+    @Override
+    public void onSettingsImported(Context context) {
+        enabled = VibeGramSettingsStore.getBoolean(context, PREF_KEY, DEFAULT_ENABLED);
         applyThemeLive();
     }
 
