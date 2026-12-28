@@ -73,13 +73,23 @@ public final class VibeGramSettingItem {
             boolean defaultValue,
             OnToggleListener listener
     ) {
+        return toggle(key, titleProvider, defaultValue, null, listener);
+    }
+
+    public static VibeGramSettingItem toggle(
+            String key,
+            VibeGramStrings.TextProvider titleProvider,
+            boolean defaultValue,
+            VisibilityProvider visibilityProvider,
+            OnToggleListener listener
+    ) {
         return new VibeGramSettingItem(
                 Type.TOGGLE,
                 key,
                 titleProvider,
                 defaultValue,
                 null,
-                null,
+                visibilityProvider,
                 listener,
                 null
         );
