@@ -272,12 +272,10 @@ public final class VibeGramSettingsBackup {
             fos = null;
 
             Class<?> fpCls = Class.forName("androidx.core.content.FileProvider");
-            Method getUri = fpCls.getMethod(
-                    "getUriForFile",
-                    Context.class,
-                    String.class,
-                    File.class
-            );
+            Method getUri = resolveFileProviderUriMethod(fpCls);
+            if (getUri == null) {
+                return null;
+            }
             Uri uri = (Uri) getUri.invoke(
                     null,
                     context,
@@ -483,6 +481,33 @@ public final class VibeGramSettingsBackup {
             return ts;
         }
         return VibeGramStrings.pick("Нет", "None");
+    }
+
+    private static Method resolveFileProviderUriMethod(Class<?> fpCls) {
+        try {
+            return fpCls.getMethod("getUriForFile", Context.class, String.class, File.class);
+        } catch (NoSuchMethodException ignored) {
+            // R8 renames getUriForFile (e.g. to "c" in Telegram 13.4.6).
+        }
+        Method[] methods = fpCls.getDeclaredMethods();
+        for (int i = 0; i < methods.length; i++) {
+            Method m = methods[i];
+            if (!java.lang.reflect.Modifier.isStatic(m.getModifiers())) {
+                continue;
+            }
+            if (!Uri.class.equals(m.getReturnType())) {
+                continue;
+            }
+            Class<?>[] params = m.getParameterTypes();
+            if (params.length == 3
+                    && Context.class.equals(params[0])
+                    && String.class.equals(params[1])
+                    && File.class.equals(params[2])) {
+                m.setAccessible(true);
+                return m;
+            }
+        }
+        return null;
     }
 
     private static Integer validateIntSetting(String key, int value) {
