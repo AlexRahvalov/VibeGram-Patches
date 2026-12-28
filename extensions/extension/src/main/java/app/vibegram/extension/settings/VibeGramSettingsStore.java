@@ -111,6 +111,33 @@ public final class VibeGramSettingsStore {
         }
     }
 
+    public static void putValues(Context context, Map<String, Object> values) {
+        SharedPreferences sp = prefs(context);
+        if (sp == null || values == null || values.isEmpty()) {
+            return;
+        }
+        SharedPreferences.Editor editor = sp.edit();
+        for (Map.Entry<String, Object> entry : values.entrySet()) {
+            String key = entry.getKey();
+            Object val = entry.getValue();
+            if (key == null || val == null) {
+                continue;
+            }
+            if (val instanceof Boolean) {
+                editor.putBoolean(key, ((Boolean) val).booleanValue());
+            } else if (val instanceof Integer) {
+                editor.putInt(key, ((Integer) val).intValue());
+            } else if (val instanceof Long) {
+                editor.putLong(key, ((Long) val).longValue());
+            } else if (val instanceof Float) {
+                editor.putFloat(key, ((Float) val).floatValue());
+            } else if (val instanceof String) {
+                editor.putString(key, (String) val);
+            }
+        }
+        editor.apply();
+    }
+
     public static void replaceAll(Context context, Map<String, Object> values) {
         SharedPreferences sp = prefs(context);
         if (sp == null || values == null) {
