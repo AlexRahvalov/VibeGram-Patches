@@ -92,7 +92,40 @@ public class VibeGramSettingsGroupScreen extends s4c
     }
 
     @Override
-    public void onExportRequested(Context context, Runnable refreshList) {
+    public void onExportRequested(final Context context, final Runnable refreshList) {
+        Activity activity = getParentActivity();
+        if (activity == null) {
+            performSaveToFolder(context);
+            return;
+        }
+        CharSequence[] options = new CharSequence[] {
+                VibeGramStrings.pick(
+                        "Сохранить в Download/Telegram/VibeGram/config",
+                        "Save to Download/Telegram/VibeGram/config"
+                ),
+                VibeGramStrings.pick(
+                        "Поделиться файлом",
+                        "Share file"
+                )
+        };
+        VibeGramDialogs.showChoiceList(
+                activity,
+                VibeGramStrings.pick("Экспорт настроек (JSON)", "Export settings (JSON)"),
+                options,
+                new VibeGramDialogs.ChoiceCallback() {
+                    @Override
+                    public void onSelected(int index) {
+                        if (index == 0) {
+                            performSaveToFolder(context);
+                        } else if (index == 1) {
+                            onShareRequested(context, refreshList);
+                        }
+                    }
+                }
+        );
+    }
+
+    private void performSaveToFolder(Context context) {
         Context target = context != null ? context : resolveContext();
         String fileName = VibeGramSettingsBackup.buildSuggestedFileName();
         Uri saved = VibeGramSettingsBackup.saveToPublicConfigFolder(target, fileName);

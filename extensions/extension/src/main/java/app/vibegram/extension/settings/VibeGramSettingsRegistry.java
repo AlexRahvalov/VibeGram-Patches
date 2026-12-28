@@ -184,27 +184,7 @@ public final class VibeGramSettingsRegistry {
         List<VibeGramSettingItem> backupItems = new ArrayList<VibeGramSettingItem>();
         backupItems.add(VibeGramSettingItem.action(
                 "vibegram_about_export_json",
-                VibeGramStrings.text("Сохранить настройки (JSON)", "Save settings (JSON)"),
-                new VibeGramSettingItem.ValueProvider() {
-                    @Override
-                    public CharSequence getValue(Context context) {
-                        return "config";
-                    }
-                },
-                new VibeGramSettingItem.OnActionClickListener() {
-                    @Override
-                    public void onClick(Context context, Runnable refreshList) {
-                        clearFeedbackFlags();
-                        BackupActionHandler handler = backupActionHandler;
-                        if (handler != null) {
-                            handler.onExportRequested(context, refreshList);
-                        }
-                    }
-                }
-        ));
-        backupItems.add(VibeGramSettingItem.action(
-                "vibegram_about_share_json",
-                VibeGramStrings.text("Поделиться настройками (JSON)", "Share settings (JSON)"),
+                VibeGramStrings.text("Экспорт настроек (JSON)", "Export settings (JSON)"),
                 new VibeGramSettingItem.ValueProvider() {
                     @Override
                     public CharSequence getValue(Context context) {
@@ -217,7 +197,7 @@ public final class VibeGramSettingsRegistry {
                         clearFeedbackFlags();
                         BackupActionHandler handler = backupActionHandler;
                         if (handler != null) {
-                            handler.onShareRequested(context, refreshList);
+                            handler.onExportRequested(context, refreshList);
                         }
                     }
                 }
