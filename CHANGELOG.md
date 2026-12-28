@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0-dev.3 (2026-12-28)
+
+### Fixed
+- Prompt Xiaomi/HyperOS users on clean install to check system Notification settings (Silent mode / sound & vibration) even before message channels exist, chaining after the battery/autostart setup dialog.
+
 ## 1.3.0-dev.2 (2026-12-28)
 
 ### Added
