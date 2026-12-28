@@ -70,20 +70,52 @@ val backgroundNotificationsPatch = patch(
 
         document("AndroidManifest.xml").use { doc ->
             val manifest = doc.documentElement
-            val permission = "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
-            val existing = doc.getElementsByTagName("uses-permission")
-            var present = false
-            for (i in 0 until existing.length) {
-                val node = existing.item(i) as? Element ?: continue
-                if (node.getAttribute("android:name") == permission) {
-                    present = true
-                    break
+            val permissions = listOf(
+                "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+                "android.permission.FOREGROUND_SERVICE",
+                "android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
+            )
+            val existingPerms = doc.getElementsByTagName("uses-permission")
+            val presentPerms = mutableSetOf<String>()
+            for (i in 0 until existingPerms.length) {
+                val node = existingPerms.item(i) as? Element ?: continue
+                presentPerms.add(node.getAttribute("android:name"))
+            }
+            for (perm in permissions) {
+                if (perm !in presentPerms) {
+                    val el = doc.createElement("uses-permission")
+                    el.setAttribute("android:name", perm)
+                    manifest.appendChild(el)
                 }
             }
-            if (!present) {
-                val el = doc.createElement("uses-permission")
-                el.setAttribute("android:name", permission)
-                manifest.appendChild(el)
+
+            val apps = doc.getElementsByTagName("application")
+            val appEl = if (apps.length > 0) apps.item(0) as? Element else null
+            if (appEl != null) {
+                val serviceName = "VibeGramKeepAliveService"
+                val services = appEl.getElementsByTagName("service")
+                var hasService = false
+                for (i in 0 until services.length) {
+                    val s = services.item(i) as? Element ?: continue
+                    if (s.getAttribute("android:name") == serviceName) {
+                        hasService = true
+                        break
+                    }
+                }
+                if (!hasService) {
+                    val svc = doc.createElement("service")
+                    svc.setAttribute("android:name", serviceName)
+                    svc.setAttribute("android:exported", "false")
+                    svc.setAttribute("android:foregroundServiceType", "specialUse")
+                    val prop = doc.createElement("property")
+                    prop.setAttribute("android:name", "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE")
+                    prop.setAttribute(
+                        "android:value",
+                        "Background service for notifications and edit history capture"
+                    )
+                    svc.appendChild(prop)
+                    appEl.appendChild(svc)
+                }
             }
         }
     }

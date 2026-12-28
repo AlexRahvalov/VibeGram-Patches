@@ -7,21 +7,43 @@ import android.content.Intent;
 import android.os.Build;
 import android.os.IBinder;
 import app.vibegram.extension.settings.VibeGramLog;
+import app.vibegram.extension.settings.VibeGramSettingsStore;
 import app.vibegram.extension.settings.VibeGramStrings;
 import java.lang.reflect.Method;
 
 /**
- * Optional low-priority Foreground Service that keeps the Telegram process alive
- * in the background so incoming messages and edits continue to be captured while
- * the app is minimized or swiped from recents.
- *
- * Disabled by default. Stopped immediately when the user turns off either
- * "Keep alive in background" or "Save edit history".
+ * Low-priority Foreground Service that keeps the Telegram process alive in the
+ * background when either Background Notifications or Edit History keep-alive is enabled.
  */
 public final class VibeGramKeepAliveService extends Service {
     private static final String CHANNEL_ID = "vibegram_keep_alive";
     private static final int NOTIFICATION_ID = 915009;
     private static final int FGS_TYPE_SPECIAL_USE = 0x40000000;
+
+    public static void sync(Context context) {
+        if (context == null) {
+            return;
+        }
+        boolean bgNotif = VibeGramSettingsStore.getBoolean(
+                context,
+                VibeGramBackgroundNotifications.PREF_KEY,
+                true
+        );
+        boolean editHistoryKeepAlive = VibeGramSettingsStore.getBoolean(
+                context,
+                VibeGramEditHistory.PREF_KEY,
+                false
+        ) && VibeGramSettingsStore.getBoolean(
+                context,
+                VibeGramEditHistory.PREF_KEEP_ALIVE_KEY,
+                false
+        );
+        if (bgNotif || editHistoryKeepAlive) {
+            start(context);
+        } else {
+            stop(context);
+        }
+    }
 
     static void start(Context context) {
         if (context == null) {
@@ -84,8 +106,8 @@ public final class VibeGramKeepAliveService extends Service {
                     .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
                     .setContentTitle("VibeGram")
                     .setContentText(VibeGramStrings.pick(
-                            "Сбор истории правок в фоне",
-                            "Capturing edit history in background"
+                            "Фоновая работа уведомлений и истории",
+                            "Background notifications & history"
                     ))
                     .setOngoing(true)
                     .build();
