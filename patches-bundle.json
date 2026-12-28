@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-28T03:55:42",
-  "description": "## 1.2.0-dev.3 (2026-12-28)\n\n### Changed\n- Unified JSON settings export into a single Export settings (JSON) action with a native choice dialog (Save to Download/Telegram/VibeGram/config or Share file).",
-  "download_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/download/v1.2.0-dev.3/patches-1.2.0-dev.3.mpp",
+  "created_at": "2026-12-28T04:06:51",
+  "description": "## 1.2.0-dev.4 (2026-12-28)\n\n### Added\n- Show actual Telegram version with mismatch warning, active module count, copy-on-tap patch version, Changelog/Repository links, and last backup timestamp in About.\n\n### Fixed\n- Restricted JSON backup export/import to an explicit typed allowlist (skipping internal keys and mismatched types like string booleans, without wiping unrelated keys).\n- Distinguished newer-version and corrupted/oversized JSON import errors and added rollback on failed reload.\n- Shared JSON backups via a temporary FileProvider cache file instead of saving extra copies to Download/, and extracted backup UI into VibeGramBackupCoordinator.",
+  "download_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/download/v1.2.0-dev.4/patches-1.2.0-dev.4.mpp",
   "signature_download_url": "",
-  "page_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/tag/v1.2.0-dev.3",
-  "version": "1.2.0-dev.3"
+  "page_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/tag/v1.2.0-dev.4",
+  "version": "1.2.0-dev.4"
 }

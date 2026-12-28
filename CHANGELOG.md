@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0-dev.4 (2026-12-28)
+
+### Added
+- Show actual Telegram version with mismatch warning, active module count, copy-on-tap patch version, Changelog/Repository links, and last backup timestamp in About.
+
+### Fixed
+- Restricted JSON backup export/import to an explicit typed allowlist (skipping internal keys and mismatched types like string booleans, without wiping unrelated keys).
+- Distinguished newer-version and corrupted/oversized JSON import errors and added rollback on failed reload.
+- Shared JSON backups via a temporary FileProvider cache file instead of saving extra copies to Download/, and extracted backup UI into VibeGramBackupCoordinator.
+
 ## 1.2.0-dev.3 (2026-12-28)
 
 ### Changed
