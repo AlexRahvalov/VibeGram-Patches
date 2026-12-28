@@ -2,6 +2,7 @@ package org.telegram.ui.ActionBar;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 
@@ -47,5 +48,11 @@ public abstract class e {
 
     public int getThemedColor(int key) {
         return 0;
+    }
+
+    public void startActivityForResult(Intent intent, int requestCode) {
+    }
+
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
     }
 }

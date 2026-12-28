@@ -24,6 +24,7 @@ import java.util.List;
 public final class VibeGramAntiDelete implements
         VibeGramSettingItem.OnToggleListener,
         VibeGramSettingsRegistry.ResetListener,
+        VibeGramSettingsRegistry.ReloadListener,
         VibeGramSettingsRegistry.DiagnosticProvider {
     public static final String PREF_KEY = "anti_delete_messages";
     private static final String ACTION_CLEAR_KEY = "anti_delete_clear_log";
@@ -69,6 +70,7 @@ public final class VibeGramAntiDelete implements
 
         VibeGramSettingsRegistry.registerPatchModule("anti_delete");
         VibeGramSettingsRegistry.registerResetListener(INSTANCE);
+        VibeGramSettingsRegistry.registerReloadListener(INSTANCE);
         VibeGramSettingsRegistry.registerDiagnosticProvider(INSTANCE);
         VibeGramSettingsRegistry.ensureChatsCategory();
 
@@ -535,6 +537,11 @@ public final class VibeGramAntiDelete implements
     public void onReset(Context context) {
         enabled = DEFAULT_ENABLED;
         VibeGramAntiDeleteStore.clearAll(context);
+    }
+
+    @Override
+    public void onSettingsImported(Context context) {
+        enabled = VibeGramSettingsStore.getBoolean(context, PREF_KEY, DEFAULT_ENABLED);
     }
 
     @Override

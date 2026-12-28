@@ -9,6 +9,7 @@
 -keep class VibeGramDialogs$* { *; }
 -keep class VibeGramSettingsScreen { *; }
 -keep class VibeGramSettingsGroupScreen { *; }
+-keep class VibeGramBackupCoordinator { *; }
 -keep class VibeGramAppearanceGroupScreen { *; }
 -keep class VibeGramChatsGroupScreen { *; }
 -keep class VibeGramPrivacyGroupScreen { *; }

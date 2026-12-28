@@ -27,6 +27,7 @@ public final class VibeGramGhostMode implements
         VibeGramSettingItem.ValueProvider,
         VibeGramSettingsCategory.ScreenFactory,
         VibeGramSettingsRegistry.ResetListener,
+        VibeGramSettingsRegistry.ReloadListener,
         VibeGramSettingsRegistry.DiagnosticProvider {
     public static final String KEY_MASTER = "ghost_mode_enabled";
     public static final String KEY_HIDE_READ = "ghost_hide_read";
@@ -178,6 +179,7 @@ public final class VibeGramGhostMode implements
 
         VibeGramSettingsRegistry.registerPatchModule("ghost_mode");
         VibeGramSettingsRegistry.registerResetListener(INSTANCE);
+        VibeGramSettingsRegistry.registerReloadListener(INSTANCE);
         VibeGramSettingsRegistry.registerDiagnosticProvider(INSTANCE);
 
         VibeGramSettingsRegistry.registerCategory(
@@ -642,6 +644,39 @@ public final class VibeGramGhostMode implements
         VibeGramGhostLastSeen.resetInMemory();
         VibeGramGhostDeferredSend.clearSuppressionWindow();
         if (wasActive) {
+            VibeGramGhostLastSeen.pushOnlineNow();
+        }
+        notifyStateListeners();
+    }
+
+    @Override
+    public void onSettingsImported(Context context) {
+        boolean wasActive = masterEnabled && hideOnline;
+        masterEnabled = VibeGramSettingsStore.getBoolean(context, KEY_MASTER, DEFAULT_MASTER);
+        if (masterEnabled) {
+            hideRead = VibeGramSettingsStore.getBoolean(context, KEY_HIDE_READ, false);
+            hideTyping = VibeGramSettingsStore.getBoolean(context, KEY_HIDE_TYPING, false);
+            hideStoryViews = VibeGramSettingsStore.getBoolean(context, KEY_HIDE_STORY_VIEWS, false);
+            hideOnline = VibeGramSettingsStore.getBoolean(context, KEY_HIDE_ONLINE, false);
+            hideLocalOnline = VibeGramSettingsStore.getBoolean(context, KEY_HIDE_LOCAL_ONLINE, false);
+            deferredSend = VibeGramSettingsStore.getBoolean(context, KEY_DEFERRED_SEND, false);
+        } else {
+            hideRead = false;
+            hideTyping = false;
+            hideStoryViews = false;
+            hideOnline = false;
+            hideLocalOnline = false;
+            deferredSend = false;
+        }
+        deferredDelaySec = VibeGramGhostDeferredSend.normalizeDelaySec(
+                VibeGramSettingsStore.getInt(
+                        context,
+                        KEY_DEFERRED_DELAY_SEC,
+                        VibeGramGhostDeferredSend.DEFAULT_DELAY_SEC
+                )
+        );
+        boolean nowActive = masterEnabled && hideOnline;
+        if (wasActive && !nowActive) {
             VibeGramGhostLastSeen.pushOnlineNow();
         }
         notifyStateListeners();

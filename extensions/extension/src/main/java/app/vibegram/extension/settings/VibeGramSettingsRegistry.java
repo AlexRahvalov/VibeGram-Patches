@@ -1,7 +1,12 @@
 package app.vibegram.extension.settings;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.pm.PackageInfo;
+import android.os.Build;
+import android.widget.Toast;
 import app.vibegram.extension.BuildConfig;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -49,6 +54,16 @@ public final class VibeGramSettingsRegistry {
         void onReset(Context context);
     }
 
+    public interface ReloadListener {
+        void onSettingsImported(Context context);
+    }
+
+    public interface BackupActionHandler {
+        void onExportRequested(Context context, Runnable refreshList);
+        void onShareRequested(Context context, Runnable refreshList);
+        void onImportRequested(Context context, Runnable refreshList);
+    }
+
     public interface DiagnosticProvider {
         void appendDiagnostics(Context context, StringBuilder sb);
     }
@@ -62,6 +77,7 @@ public final class VibeGramSettingsRegistry {
             new LinkedHashMap<String, MutableCategory>();
     private static final Set<String> REGISTERED_MODULES = new LinkedHashSet<String>();
     private static final List<ResetListener> RESET_LISTENERS = new ArrayList<ResetListener>();
+    private static final List<ReloadListener> RELOAD_LISTENERS = new ArrayList<ReloadListener>();
     private static final List<DiagnosticProvider> DIAGNOSTIC_PROVIDERS =
             new ArrayList<DiagnosticProvider>();
 
@@ -70,6 +86,7 @@ public final class VibeGramSettingsRegistry {
     private static volatile VibeGramSettingsCategory.ScreenFactory chatsScreenFactory;
     private static volatile VibeGramSettingsCategory.ScreenFactory appearanceScreenFactory;
     private static volatile ConfirmResetHandler confirmResetHandler;
+    private static volatile WeakReference<BackupActionHandler> backupActionHandlerRef;
     private static volatile WeakReference<Activity> hostActivityRef;
     private static volatile boolean resetFeedbackShown;
     private static volatile boolean diagnosticsCopiedShown;
@@ -79,10 +96,21 @@ public final class VibeGramSettingsRegistry {
 
     static {
         List<VibeGramSettingItem> infoItems = new ArrayList<VibeGramSettingItem>();
-        infoItems.add(VibeGramSettingItem.info(
+        infoItems.add(VibeGramSettingItem.action(
                 "vibegram_about_version",
                 VibeGramStrings.text("Версия патча", "Patch version"),
-                BuildConfig.VIBEGRAM_VERSION
+                new VibeGramSettingItem.ValueProvider() {
+                    @Override
+                    public CharSequence getValue(Context context) {
+                        return BuildConfig.VIBEGRAM_VERSION;
+                    }
+                },
+                new VibeGramSettingItem.OnActionClickListener() {
+                    @Override
+                    public void onClick(Context context, Runnable refreshList) {
+                        copyTextToClipboard(context, "VibeGram Version", BuildConfig.VIBEGRAM_VERSION);
+                    }
+                }
         ));
         infoItems.add(VibeGramSettingItem.info(
                 "vibegram_about_target",
@@ -90,9 +118,67 @@ public final class VibeGramSettingsRegistry {
                 "13.4.6 (74211)"
         ));
         infoItems.add(VibeGramSettingItem.info(
+                "vibegram_about_actual_tg",
+                VibeGramStrings.text("Версия Telegram", "Telegram version"),
+                new VibeGramSettingItem.ValueProvider() {
+                    @Override
+                    public CharSequence getValue(Context context) {
+                        return resolveActualTelegramVersion(context);
+                    }
+                }
+        ));
+        infoItems.add(VibeGramSettingItem.info(
+                "vibegram_about_modules",
+                VibeGramStrings.text("Активные модули", "Active modules"),
+                new VibeGramSettingItem.ValueProvider() {
+                    @Override
+                    public CharSequence getValue(Context context) {
+                        return String.valueOf(getRegisteredModuleCount());
+                    }
+                }
+        ));
+        infoItems.add(VibeGramSettingItem.info(
                 "vibegram_about_license",
                 VibeGramStrings.text("Лицензия", "License"),
                 "GPL-3.0-only"
+        ));
+        infoItems.add(VibeGramSettingItem.action(
+                "vibegram_about_changelog",
+                VibeGramStrings.text("Список изменений", "Changelog"),
+                new VibeGramSettingItem.ValueProvider() {
+                    @Override
+                    public CharSequence getValue(Context context) {
+                        return "GitHub";
+                    }
+                },
+                new VibeGramSettingItem.OnActionClickListener() {
+                    @Override
+                    public void onClick(Context context, Runnable refreshList) {
+                        VibeGramDiagnostics.openUrl(
+                                context,
+                                "https://github.com/AlexRahvalov/VibeGram-Patches/blob/main/CHANGELOG.md"
+                        );
+                    }
+                }
+        ));
+        infoItems.add(VibeGramSettingItem.action(
+                "vibegram_about_repo",
+                VibeGramStrings.text("Репозиторий", "Repository"),
+                new VibeGramSettingItem.ValueProvider() {
+                    @Override
+                    public CharSequence getValue(Context context) {
+                        return "GitHub";
+                    }
+                },
+                new VibeGramSettingItem.OnActionClickListener() {
+                    @Override
+                    public void onClick(Context context, Runnable refreshList) {
+                        VibeGramDiagnostics.openUrl(
+                                context,
+                                "https://github.com/AlexRahvalov/VibeGram-Patches"
+                        );
+                    }
+                }
         ));
 
         List<VibeGramSettingItem> feedbackItems = new ArrayList<VibeGramSettingItem>();
@@ -169,6 +255,48 @@ public final class VibeGramSettingsRegistry {
                 }
         ));
 
+        List<VibeGramSettingItem> backupItems = new ArrayList<VibeGramSettingItem>();
+        backupItems.add(VibeGramSettingItem.action(
+                "vibegram_about_export_json",
+                VibeGramStrings.text("Экспорт настроек (JSON)", "Export settings (JSON)"),
+                new VibeGramSettingItem.ValueProvider() {
+                    @Override
+                    public CharSequence getValue(Context context) {
+                        return VibeGramSettingsBackup.getLastBackupLabel(context);
+                    }
+                },
+                new VibeGramSettingItem.OnActionClickListener() {
+                    @Override
+                    public void onClick(Context context, Runnable refreshList) {
+                        clearFeedbackFlags();
+                        BackupActionHandler handler = getBackupActionHandler();
+                        if (handler != null) {
+                            handler.onExportRequested(context, refreshList);
+                        }
+                    }
+                }
+        ));
+        backupItems.add(VibeGramSettingItem.action(
+                "vibegram_about_import_json",
+                VibeGramStrings.text("Импорт настроек (JSON)", "Import settings (JSON)"),
+                new VibeGramSettingItem.ValueProvider() {
+                    @Override
+                    public CharSequence getValue(Context context) {
+                        return "JSON";
+                    }
+                },
+                new VibeGramSettingItem.OnActionClickListener() {
+                    @Override
+                    public void onClick(Context context, Runnable refreshList) {
+                        clearFeedbackFlags();
+                        BackupActionHandler handler = getBackupActionHandler();
+                        if (handler != null) {
+                            handler.onImportRequested(context, refreshList);
+                        }
+                    }
+                }
+        ));
+
         List<VibeGramSettingItem> resetItems = new ArrayList<VibeGramSettingItem>();
         resetItems.add(VibeGramSettingItem.action(
                 "vibegram_about_reset",
@@ -229,6 +357,16 @@ public final class VibeGramSettingsRegistry {
                 feedbackItems
         ));
         sections.add(new VibeGramSettingsSection(
+                "vibegram_about_backup",
+                25,
+                VibeGramStrings.text("Резервная копия", "Backup"),
+                VibeGramStrings.text(
+                        "Сохраняет файл в Download/Telegram/VibeGram/config или позволяет отправить его в любой мессенджер. Без аккаунтов, переписок и API-ключей.",
+                        "Saves to Download/Telegram/VibeGram/config or shares via any messenger. Never includes accounts, chats, or API keys."
+                ),
+                backupItems
+        ));
+        sections.add(new VibeGramSettingsSection(
                 "vibegram_about_reset",
                 30,
                 VibeGramStrings.text("Сброс", "Reset"),
@@ -255,6 +393,57 @@ public final class VibeGramSettingsRegistry {
 
     public static void setConfirmResetHandler(ConfirmResetHandler handler) {
         confirmResetHandler = handler;
+    }
+
+    public static void setBackupActionHandler(BackupActionHandler handler) {
+        backupActionHandlerRef = handler != null
+                ? new WeakReference<BackupActionHandler>(handler)
+                : null;
+    }
+
+    private static BackupActionHandler getBackupActionHandler() {
+        WeakReference<BackupActionHandler> ref = backupActionHandlerRef;
+        return ref != null ? ref.get() : null;
+    }
+
+    private static String resolveActualTelegramVersion(Context context) {
+        if (context == null) {
+            return "unknown";
+        }
+        try {
+            PackageInfo pi = context.getPackageManager()
+                    .getPackageInfo(context.getPackageName(), 0);
+            String name = pi.versionName != null ? pi.versionName : "";
+            int code = pi.versionCode;
+            String actual = name + " (" + code + ")";
+            if (!"13.4.6".equals(name) || (code != 74211 && (code / 10) != 74211)) {
+                return "\u26A0 " + actual;
+            }
+            return actual;
+        } catch (Throwable t) {
+            VibeGramLog.warn("registry.tgVersion", t);
+            return "unknown";
+        }
+    }
+
+    private static void copyTextToClipboard(Context context, String label, String text) {
+        if (context == null || text == null) {
+            return;
+        }
+        try {
+            ClipboardManager cm =
+                    (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText(label, text));
+                Toast.makeText(
+                        context,
+                        VibeGramStrings.pick("Скопировано", "Copied"),
+                        Toast.LENGTH_SHORT
+                ).show();
+            }
+        } catch (Throwable t) {
+            VibeGramLog.warn("registry.copy", t);
+        }
     }
 
     public static void registerPatchModule(String moduleId) {
@@ -289,6 +478,17 @@ public final class VibeGramSettingsRegistry {
         }
     }
 
+    public static void registerReloadListener(ReloadListener listener) {
+        if (listener == null) {
+            return;
+        }
+        synchronized (LOCK) {
+            if (!RELOAD_LISTENERS.contains(listener)) {
+                RELOAD_LISTENERS.add(listener);
+            }
+        }
+    }
+
     public static void registerDiagnosticProvider(DiagnosticProvider provider) {
         if (provider == null) {
             return;
@@ -319,6 +519,20 @@ public final class VibeGramSettingsRegistry {
                 snapshot.get(i).onReset(context);
             } catch (Throwable t) {
                 VibeGramLog.warn("registry.onReset", t);
+            }
+        }
+    }
+
+    public static void reloadAllSettings(Context context) {
+        List<ReloadListener> snapshot;
+        synchronized (LOCK) {
+            snapshot = new ArrayList<ReloadListener>(RELOAD_LISTENERS);
+        }
+        for (int i = 0; i < snapshot.size(); i++) {
+            try {
+                snapshot.get(i).onSettingsImported(context);
+            } catch (Throwable t) {
+                VibeGramLog.warn("registry.onReload", t);
             }
         }
     }

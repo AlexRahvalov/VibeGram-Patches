@@ -1,4 +1,5 @@
 import android.content.Context;
+import android.content.Intent;
 import android.util.SparseArray;
 import android.view.View;
 import app.vibegram.extension.settings.VibeGramSettingItem;
@@ -7,6 +8,8 @@ import app.vibegram.extension.settings.VibeGramSettingsRegistry;
 import app.vibegram.extension.settings.VibeGramSettingsSection;
 import app.vibegram.extension.settings.VibeGramSettingsStore;
 import app.vibegram.extension.settings.VibeGramStrings;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,12 +25,16 @@ public class VibeGramSettingsGroupScreen extends s4c implements Runnable {
     private final String fallbackTitle;
     private final SparseArray<VibeGramSettingItem> renderedItems =
             new SparseArray<VibeGramSettingItem>();
+    private final VibeGramBackupCoordinator backupCoordinator;
     private Context screenContext;
 
     public VibeGramSettingsGroupScreen(String categoryId, String fallbackTitle) {
         super();
         this.categoryId = categoryId;
         this.fallbackTitle = fallbackTitle;
+        this.backupCoordinator = VibeGramSettingsRegistry.CATEGORY_ABOUT.equals(categoryId)
+                ? new VibeGramBackupCoordinator(this, this)
+                : null;
     }
 
     @Override
@@ -76,7 +83,18 @@ public class VibeGramSettingsGroupScreen extends s4c implements Runnable {
     @Override
     public void onResume() {
         super.onResume();
+        if (backupCoordinator != null) {
+            VibeGramSettingsRegistry.setBackupActionHandler(backupCoordinator);
+        }
         refreshList(false);
+    }
+
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        super.onActivityResultFragment(requestCode, resultCode, data);
+        if (backupCoordinator != null) {
+            backupCoordinator.handleActivityResult(requestCode, resultCode, data);
+        }
     }
 
     @Override
