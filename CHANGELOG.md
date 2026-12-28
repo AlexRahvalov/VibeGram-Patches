@@ -1,40 +1,10 @@
 # Changelog
 
-## 1.2.0-dev.6 (2026-12-28)
-
-### Fixed
-- Resolved R8-minified FileProvider.getUriForFile by method signature so Share settings (JSON) attaches the actual .json file instead of falling back to plain text.
-
-## 1.2.0-dev.5 (2026-12-28)
-
-### Fixed
-- Fixed Share settings (JSON) to write the temporary file into files/cache (matching Telegram's FileProvider provider_paths.xml) so it sends an actual .json file attachment instead of plain text.
-
-## 1.2.0-dev.4 (2026-12-28)
+## 1.2.0 (2026-12-28)
 
 ### Added
-- Show actual Telegram version with mismatch warning, active module count, copy-on-tap patch version, Changelog/Repository links, and last backup timestamp in About.
-
-### Fixed
-- Restricted JSON backup export/import to an explicit typed allowlist (skipping internal keys and mismatched types like string booleans, without wiping unrelated keys).
-- Distinguished newer-version and corrupted/oversized JSON import errors and added rollback on failed reload.
-- Shared JSON backups via a temporary FileProvider cache file instead of saving extra copies to Download/, and extracted backup UI into VibeGramBackupCoordinator.
-
-## 1.2.0-dev.3 (2026-12-28)
-
-### Changed
-- Unified JSON settings export into a single Export settings (JSON) action with a native choice dialog (Save to Download/Telegram/VibeGram/config or Share file).
-
-## 1.2.0-dev.2 (2026-12-28)
-
-### Added
-- Save settings (JSON) directly into Download/Telegram/VibeGram/config on Android 10+ (with file picker fallback).
-- Share settings (JSON) via Android Share Sheet to send the config file to Telegram or any messenger.
-
-## 1.2.0-dev.1 (2026-12-28)
-
-### Added
-- Added JSON settings export and import under VibeGram Settings -> About -> Backup using Android's system file picker, with confirmation before overwrite and live reload across all modules.
+- JSON settings export and import under VibeGram Settings -> About -> Backup, with an export choice dialog (Save to Download/Telegram/VibeGram/config or Share file via FileProvider cache), typed key allowlist validation, and live module reload.
+- Actual Telegram version with mismatch warning, active module count, copy-on-tap patch version, Changelog/Repository links, and last backup timestamp in About.
 
 ## 1.1.0 (2026-12-27)
 
