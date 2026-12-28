@@ -65,6 +65,7 @@ public final class VibeGramSettingsBackup {
 
         Set<String> ints = new LinkedHashSet<String>();
         ints.add("ghost_deferred_delay_sec");
+        ints.add("background_notifications_mode");
         INT_KEYS = Collections.unmodifiableSet(ints);
     }
 
