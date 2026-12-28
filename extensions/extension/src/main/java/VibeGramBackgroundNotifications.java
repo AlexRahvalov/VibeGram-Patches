@@ -1,5 +1,6 @@
 import android.app.Activity;
 import android.app.Application;
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.ComponentName;
@@ -7,6 +8,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -21,13 +24,15 @@ import app.vibegram.extension.settings.VibeGramSettingsRegistry;
 import app.vibegram.extension.settings.VibeGramSettingsStore;
 import app.vibegram.extension.settings.VibeGramStrings;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Keeps Telegram's built-in pushService ("Restart on close") and pushConnection
- * ("Background connection") enabled for patched APKs without Google FCM, and
- * prompts once on startup to grant unrestricted battery & OEM Autostart permissions.
+ * Keeps Telegram's pushService ("Restart on close"), pushConnection ("Background connection"),
+ * and VibeGramKeepAliveService enabled for patched APKs without Google FCM, and guides the
+ * user step-by-step after login through POST_NOTIFICATIONS, battery, autostart, and system
+ * notification channel settings (including HyperOS Silent Mode).
  *
  * Verified against Telegram Android 13.4.6 (build 74211).
  */
@@ -37,12 +42,26 @@ public final class VibeGramBackgroundNotifications implements
         VibeGramSettingsRegistry.ReloadListener,
         VibeGramSettingsRegistry.DiagnosticProvider {
     public static final String PREF_KEY = "background_notifications_enabled";
-    private static final String KEY_STARTUP_PROMPTED = "bg_notif_startup_prompted";
-    private static final String KEY_NOTIF_CHANNEL_PROMPTED = "bg_notif_channel_prompted";
+    private static final String KEY_TG_PREFS_APPLIED = "bg_notif_tg_prefs_applied";
+    private static final String KEY_POST_NOTIF_PROMPTED = "bg_notif_post_notif_prompted";
+    private static final String KEY_BATTERY_PROMPTED = "bg_notif_startup_prompted";
+    private static final String KEY_AUTOSTART_PROMPTED = "bg_notif_autostart_prompted";
+    private static final String KEY_CHANNEL_CONFIRMED = "bg_notif_channel_confirmed";
+    private static final String KEY_CONFIRMED_CHANNEL_IDS = "bg_notif_confirmed_channel_ids";
     private static final String ACTION_BATTERY_KEY = "bg_notif_battery";
     private static final String ACTION_AUTOSTART_KEY = "bg_notif_autostart";
     private static final String ACTION_SYS_NOTIF_KEY = "bg_notif_system_settings";
+    private static final String ACTION_TEST_NOTIF_KEY = "bg_notif_test";
+    private static final String TEST_CHANNEL_ID = "vibegram_test_notifications";
+    private static final int TEST_NOTIFICATION_ID = 915010;
+    private static final int REQ_POST_NOTIFICATIONS = 91501;
     private static final boolean DEFAULT_ENABLED = true;
+
+    private static final int STEP_NONE = 0;
+    private static final int STEP_POST_NOTIF = 1;
+    private static final int STEP_BATTERY = 2;
+    private static final int STEP_AUTOSTART = 3;
+    private static final int STEP_CHANNEL = 4;
 
     private static final VibeGramBackgroundNotifications INSTANCE =
             new VibeGramBackgroundNotifications();
@@ -50,8 +69,9 @@ public final class VibeGramBackgroundNotifications implements
     private static volatile boolean initialized;
     private static volatile boolean enabled = DEFAULT_ENABLED;
     private static volatile boolean promptedThisSession;
-    private static volatile boolean pendingChannelPromptAfterReturn;
     private static volatile boolean lifecycleHookRegistered;
+    private static volatile int pendingReturnStep = STEP_NONE;
+    private static volatile String pendingChannelId;
 
     private VibeGramBackgroundNotifications() {
     }
@@ -63,9 +83,11 @@ public final class VibeGramBackgroundNotifications implements
         initialized = true;
         VibeGramLocale.install();
         enabled = VibeGramSettingsStore.getBoolean(context, PREF_KEY, DEFAULT_ENABLED);
-        if (enabled) {
-            enableTelegramBackgroundPrefs();
+        if (enabled && !VibeGramSettingsStore.getBoolean(context, KEY_TG_PREFS_APPLIED, false)) {
+            setTelegramBackgroundPrefs(true);
+            VibeGramSettingsStore.setBoolean(context, KEY_TG_PREFS_APPLIED, true);
         }
+        VibeGramKeepAliveService.sync(context);
 
         VibeGramSettingsRegistry.registerPatchModule("background_notifications");
         VibeGramSettingsRegistry.registerResetListener(INSTANCE);
@@ -79,8 +101,8 @@ public final class VibeGramBackgroundNotifications implements
                 50,
                 VibeGramStrings.text("Уведомления", "Notifications"),
                 VibeGramStrings.text(
-                        "Включает встроенные в Telegram «Перезапуск при закрытии» и «Фоновое соединение» для работы уведомлений без Google FCM. Для стабильной работы на Xiaomi/HyperOS также включите «Автозапуск» и «Батарея: Без ограничений».",
-                        "Enables Telegram's built-in 'Restart on close' and 'Background connection' for notifications without Google FCM. On Xiaomi/HyperOS, also enable Autostart and Unrestricted battery."
+                        "Включает фоновую службу и встроенные настройки Telegram для работы уведомлений без Google FCM. Для стабильной доставки на Xiaomi/HyperOS настройте батарею, автозапуск и звук/вибрацию.",
+                        "Enables the background service and Telegram's built-in background settings for notifications without Google FCM. On Xiaomi/HyperOS, also configure battery, autostart, and sound/vibration."
                 ),
                 VibeGramSettingItem.toggle(
                         PREF_KEY,
@@ -176,7 +198,7 @@ public final class VibeGramBackgroundNotifications implements
                                 if (!areNotificationsEnabled(ctx)) {
                                     return VibeGramStrings.pick("Выкл", "Off");
                                 }
-                                if (hasMutedMessageChannels(ctx)) {
+                                if (findFirstMutedMessageChannelId(ctx) != null) {
                                     return VibeGramStrings.pick("Без звука", "Muted");
                                 }
                                 return VibeGramStrings.pick("Открыть", "Open");
@@ -185,7 +207,35 @@ public final class VibeGramBackgroundNotifications implements
                         new VibeGramSettingItem.OnActionClickListener() {
                             @Override
                             public void onClick(Context ctx, Runnable refreshList) {
-                                openAppNotificationSettings(ctx);
+                                String mutedId = findFirstMutedMessageChannelId(ctx);
+                                openNotificationSettings(ctx, mutedId);
+                            }
+                        }
+                )
+        );
+
+        VibeGramSettingsRegistry.registerSectionItem(
+                VibeGramSettingsRegistry.CATEGORY_CHATS,
+                "vibegram_content_notifications",
+                50,
+                VibeGramStrings.text("Уведомления", "Notifications"),
+                null,
+                VibeGramSettingItem.action(
+                        ACTION_TEST_NOTIF_KEY,
+                        VibeGramStrings.text(
+                                "Проверить уведомления",
+                                "Test notification"
+                        ),
+                        new VibeGramSettingItem.ValueProvider() {
+                            @Override
+                            public CharSequence getValue(Context ctx) {
+                                return VibeGramStrings.pick("Тест", "Test");
+                            }
+                        },
+                        new VibeGramSettingItem.OnActionClickListener() {
+                            @Override
+                            public void onClick(Context ctx, Runnable refreshList) {
+                                runTestNotification(ctx);
                             }
                         }
                 )
@@ -197,45 +247,156 @@ public final class VibeGramBackgroundNotifications implements
     }
 
     /**
-     * Called from LaunchActivity.onCreate(). Prompts once on startup when battery
-     * optimization is restricting Telegram, or when system notification channels
-     * for messages are disabled or muted (no sound/vibration).
+     * Called from LaunchActivity.onCreate(). Runs a step-by-step setup wizard after
+     * account login, prompting one permission/setting at a time and re-checking on return.
      */
     public static void maybePromptOnLaunch(final Activity activity) {
         if (!enabled || activity == null || promptedThisSession) {
             return;
         }
-        promptedThisSession = true;
         try {
+            if (!isAnyAccountLoggedIn()) {
+                return;
+            }
+            promptedThisSession = true;
+            registerReturnLifecycleHook(activity.getApplication());
+            final int nextStep = determineNextWizardStep(activity);
+            if (nextStep == STEP_NONE) {
+                return;
+            }
             Window window = activity.getWindow();
             View decor = window != null ? window.getDecorView() : null;
             if (decor == null) {
                 return;
             }
-            final boolean needBatteryPrompt = !isIgnoringBatteryOptimizations(activity)
-                    && !VibeGramSettingsStore.getBoolean(activity, KEY_STARTUP_PROMPTED, false);
-            final boolean needChannelPrompt = (!areNotificationsEnabled(activity)
-                    || hasMutedMessageChannels(activity)
-                    || isXiaomiDevice())
-                    && !VibeGramSettingsStore.getBoolean(activity, KEY_NOTIF_CHANNEL_PROMPTED, false);
-            if (!needBatteryPrompt && !needChannelPrompt) {
-                return;
-            }
-            if (needBatteryPrompt && needChannelPrompt) {
-                registerReturnLifecycleHook(activity.getApplication());
-            }
             decor.postDelayed(new Runnable() {
                 @Override
                 public void run() {
-                    if (needBatteryPrompt) {
-                        showStartupPermissionDialog(activity, needChannelPrompt);
-                    } else {
-                        showNotificationChannelDialog(activity);
-                    }
+                    showWizardStep(activity, nextStep);
                 }
             }, 1200L);
         } catch (Throwable t) {
             VibeGramLog.warn("bgnotif.maybePrompt", t);
+        }
+    }
+
+    private static int determineNextWizardStep(Context context) {
+        if (!hasPostNotificationsPermission(context)
+                && !VibeGramSettingsStore.getBoolean(context, KEY_POST_NOTIF_PROMPTED, false)) {
+            return STEP_POST_NOTIF;
+        }
+        if (!isIgnoringBatteryOptimizations(context)
+                && !VibeGramSettingsStore.getBoolean(context, KEY_BATTERY_PROMPTED, false)) {
+            return STEP_BATTERY;
+        }
+        if (isXiaomiDevice()
+                && !VibeGramSettingsStore.getBoolean(context, KEY_AUTOSTART_PROMPTED, false)) {
+            return STEP_AUTOSTART;
+        }
+        String mutedId = findFirstMutedMessageChannelId(context);
+        if (mutedId != null && !isChannelConfirmed(context, mutedId)) {
+            pendingChannelId = mutedId;
+            return STEP_CHANNEL;
+        }
+        if ((!areNotificationsEnabled(context) || isXiaomiDevice())
+                && !VibeGramSettingsStore.getBoolean(context, KEY_CHANNEL_CONFIRMED, false)) {
+            pendingChannelId = null;
+            return STEP_CHANNEL;
+        }
+        return STEP_NONE;
+    }
+
+    private static void showWizardStep(final Activity activity, final int step) {
+        if (activity == null || activity.isFinishing()) {
+            return;
+        }
+        try {
+            VibeGramLocale.install();
+            if (step == STEP_POST_NOTIF) {
+                VibeGramDialogs.showConfirm(
+                        activity,
+                        VibeGramStrings.pick("Разрешение на уведомления", "Notification permission"),
+                        VibeGramStrings.pick(
+                                "Разрешите Telegram отправку уведомлений, чтобы вы получали сообщения в шторке.",
+                                "Allow Telegram to send notifications so incoming messages appear in the shade."
+                        ),
+                        VibeGramStrings.pick("Разрешить", "Allow"),
+                        VibeGramStrings.pick("Позже", "Later"),
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                VibeGramSettingsStore.setBoolean(activity, KEY_POST_NOTIF_PROMPTED, true);
+                                pendingReturnStep = STEP_POST_NOTIF;
+                                requestPostNotifications(activity);
+                            }
+                        }
+                );
+            } else if (step == STEP_BATTERY) {
+                VibeGramDialogs.showConfirm(
+                        activity,
+                        VibeGramStrings.pick("Работа в фоне", "Background battery"),
+                        VibeGramStrings.pick(
+                                "Разрешите «Батарея: Без ограничений», чтобы система не останавливала Telegram в фоне.",
+                                "Allow 'Unrestricted' battery usage so the system does not stop Telegram in the background."
+                        ),
+                        VibeGramStrings.pick("Настроить", "Configure"),
+                        VibeGramStrings.pick("Позже", "Later"),
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                VibeGramSettingsStore.setBoolean(activity, KEY_BATTERY_PROMPTED, true);
+                                pendingReturnStep = STEP_BATTERY;
+                                requestUnrestrictedBattery(activity);
+                            }
+                        }
+                );
+            } else if (step == STEP_AUTOSTART) {
+                VibeGramDialogs.showConfirm(
+                        activity,
+                        VibeGramStrings.pick("Автозапуск", "Autostart"),
+                        VibeGramStrings.pick(
+                                "На Xiaomi/HyperOS включите «Автозапуск» для Telegram, чтобы уведомления приходили после перезагрузки и выгрузки приложения.",
+                                "On Xiaomi/HyperOS, enable 'Autostart' for Telegram so notifications arrive after reboot or closing the app."
+                        ),
+                        VibeGramStrings.pick("Настроить", "Configure"),
+                        VibeGramStrings.pick("Позже", "Later"),
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                VibeGramSettingsStore.setBoolean(activity, KEY_AUTOSTART_PROMPTED, true);
+                                pendingReturnStep = STEP_AUTOSTART;
+                                openAutostartSettings(activity);
+                            }
+                        }
+                );
+            } else if (step == STEP_CHANNEL) {
+                final String targetChannelId = pendingChannelId;
+                String msg = isXiaomiDevice()
+                        ? VibeGramStrings.pick(
+                                "Проверьте системные настройки уведомлений Telegram: отключите «Тихий режим» и включите звук, вибрацию и всплывающие уведомления.",
+                                "Check Telegram's system Notification settings: disable 'Silent mode' and enable sound, vibration, and pop-up notifications."
+                        )
+                        : VibeGramStrings.pick(
+                                "В системных настройках Telegram отключены звук, вибрация или уведомления. Включите их в разделе «Уведомления».",
+                                "System notification sound, vibration, or alerts are disabled for Telegram. Enable them in Notification settings."
+                        );
+                VibeGramDialogs.showConfirm(
+                        activity,
+                        VibeGramStrings.pick("Звук, вибрация и всплытие", "Sound, vibration & pop-up"),
+                        msg,
+                        VibeGramStrings.pick("Настроить", "Configure"),
+                        VibeGramStrings.pick("Позже", "Later"),
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                pendingReturnStep = STEP_CHANNEL;
+                                openNotificationSettings(activity, targetChannelId);
+                            }
+                        }
+                );
+            }
+        } catch (Throwable t) {
+            VibeGramLog.warn("bgnotif.wizardStep", t);
         }
     }
 
@@ -255,23 +416,25 @@ public final class VibeGramBackgroundNotifications implements
 
             @Override
             public void onActivityResumed(final Activity a) {
-                if (!pendingChannelPromptAfterReturn || a == null || a.isFinishing()) {
+                if (pendingReturnStep == STEP_NONE || a == null || a.isFinishing()) {
                     return;
                 }
                 if (!a.getClass().getName().endsWith("LaunchActivity")) {
                     return;
                 }
-                pendingChannelPromptAfterReturn = false;
+                final int finishedStep = pendingReturnStep;
+                pendingReturnStep = STEP_NONE;
                 Window w = a.getWindow();
                 View d = w != null ? w.getDecorView() : null;
-                if (d != null) {
-                    d.postDelayed(new Runnable() {
-                        @Override
-                        public void run() {
-                            showNotificationChannelDialog(a);
-                        }
-                    }, 600L);
+                if (d == null) {
+                    return;
                 }
+                d.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        handleWizardReturn(a, finishedStep);
+                    }
+                }, 600L);
             }
 
             @Override
@@ -292,109 +455,167 @@ public final class VibeGramBackgroundNotifications implements
         });
     }
 
-    private static void showNotificationChannelDialog(final Activity activity) {
+    private static void handleWizardReturn(Activity activity, int finishedStep) {
         if (activity == null || activity.isFinishing()) {
             return;
         }
-        try {
-            VibeGramLocale.install();
-            VibeGramSettingsStore.setBoolean(activity, KEY_NOTIF_CHANNEL_PROMPTED, true);
-            String title = VibeGramStrings.pick(
-                    "Звук и вибрация уведомлений",
-                    "Notification sound & vibration"
-            );
-            String message = isXiaomiDevice()
-                    ? VibeGramStrings.pick(
-                            "На Xiaomi/HyperOS после установки в разделе «Уведомления» часто включён «Тихий режим» (без звука и вибрации). Откройте настройки и включите звук и вибрацию.",
-                            "On Xiaomi/HyperOS, newly installed apps often have 'Silent mode' enabled (no sound or vibration). Open Notification settings and enable sound and vibration."
-                    )
-                    : VibeGramStrings.pick(
-                            "В системных настройках Telegram отключены звук, вибрация или уведомления. Включите их в разделе «Уведомления».",
-                            "System notification sound, vibration, or alerts are disabled for Telegram. Enable them in Notification settings."
-                    );
-            VibeGramDialogs.showConfirm(
-                    activity,
-                    title,
-                    message,
-                    VibeGramStrings.pick("Настроить", "Configure"),
-                    VibeGramStrings.pick("Позже", "Later"),
-                    new Runnable() {
-                        @Override
-                        public void run() {
-                            openAppNotificationSettings(activity);
-                        }
-                    }
-            );
-        } catch (Throwable t) {
-            VibeGramLog.warn("bgnotif.channelDialog", t);
+        if (finishedStep == STEP_CHANNEL) {
+            String stillMuted = findFirstMutedMessageChannelId(activity);
+            if (stillMuted == null && areNotificationsEnabled(activity)) {
+                VibeGramSettingsStore.setBoolean(activity, KEY_CHANNEL_CONFIRMED, true);
+                if (pendingChannelId != null) {
+                    markChannelConfirmed(activity, pendingChannelId);
+                }
+                pendingChannelId = null;
+                return;
+            }
+            if (stillMuted != null) {
+                pendingChannelId = stillMuted;
+                showWizardStep(activity, STEP_CHANNEL);
+                return;
+            }
+            VibeGramSettingsStore.setBoolean(activity, KEY_CHANNEL_CONFIRMED, true);
+            pendingChannelId = null;
+            return;
+        }
+        int next = determineNextWizardStep(activity);
+        if (next != STEP_NONE) {
+            showWizardStep(activity, next);
         }
     }
 
-    private static void showStartupPermissionDialog(
-            final Activity activity,
-            final boolean promptChannelOnReturn
-    ) {
-        if (activity == null || activity.isFinishing()) {
+    private static void runTestNotification(Context context) {
+        final Activity activity = VibeGramSettingsRegistry.getHostActivity();
+        final Context target = activity != null ? activity : context;
+        if (target == null) {
             return;
         }
         try {
-            VibeGramLocale.install();
-            VibeGramSettingsStore.setBoolean(activity, KEY_STARTUP_PROMPTED, true);
-            String title = VibeGramStrings.pick(
-                    "Фоновые уведомления",
-                    "Background notifications"
-            );
-            String message = isXiaomiDevice()
-                    ? VibeGramStrings.pick(
-                            "Для получения уведомлений, когда Telegram закрыт, разрешите «Батарея: Без ограничений» и включите «Автозапуск».",
-                            "To receive notifications while Telegram is closed, allow 'Unrestricted' battery usage and enable 'Autostart'."
-                    )
-                    : VibeGramStrings.pick(
-                            "Для получения уведомлений, когда Telegram закрыт, разрешите работу в фоне без ограничений батареи.",
-                            "To receive notifications while Telegram is closed, allow unrestricted background battery usage."
+            NotificationManager nm =
+                    (NotificationManager) target.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) {
+                return;
+            }
+            Uri soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel ch = nm.getNotificationChannel(TEST_CHANNEL_ID);
+                if (ch == null) {
+                    ch = new NotificationChannel(
+                            TEST_CHANNEL_ID,
+                            VibeGramStrings.pick("Проверка уведомлений", "Notification test"),
+                            NotificationManager.IMPORTANCE_HIGH
                     );
-            VibeGramDialogs.showConfirm(
-                    activity,
-                    title,
-                    message,
-                    VibeGramStrings.pick("Настроить", "Configure"),
-                    VibeGramStrings.pick("Позже", "Later"),
-                    new Runnable() {
-                        @Override
-                        public void run() {
-                            if (promptChannelOnReturn) {
-                                pendingChannelPromptAfterReturn = true;
+                    ch.enableVibration(true);
+                    ch.setVibrationPattern(new long[] {0L, 250L, 120L, 250L});
+                    AudioAttributes attrs = new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build();
+                    ch.setSound(soundUri, attrs);
+                    nm.createNotificationChannel(ch);
+                }
+            }
+            Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    ? new Notification.Builder(target, TEST_CHANNEL_ID)
+                    : new Notification.Builder(target);
+            builder.setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle("VibeGram")
+                    .setContentText(VibeGramStrings.pick(
+                            "Тестовое уведомление: проверка звука и вибрации",
+                            "Test notification: sound and vibration check"
+                    ))
+                    .setAutoCancel(true);
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                builder.setSound(soundUri)
+                        .setDefaults(Notification.DEFAULT_VIBRATE | Notification.DEFAULT_LIGHTS)
+                        .setPriority(Notification.PRIORITY_HIGH);
+            }
+            nm.notify(TEST_NOTIFICATION_ID, builder.build());
+
+            if (activity != null && !activity.isFinishing()) {
+                VibeGramDialogs.showConfirm(
+                        activity,
+                        VibeGramStrings.pick("Проверка уведомлений", "Notification check"),
+                        VibeGramStrings.pick(
+                                "Тестовое уведомление отправлено. Был ли звук и вибрация? Если нет — откройте системные настройки и выключите «Тихий режим».",
+                                "Test notification sent. Did you get sound and vibration? If not, open system settings and disable Silent mode."
+                        ),
+                        VibeGramStrings.pick("Открыть настройки", "Open settings"),
+                        VibeGramStrings.pick("Всё работает", "It works"),
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                String muted = findFirstMutedMessageChannelId(activity);
+                                openNotificationSettings(activity, muted);
                             }
-                            if (isXiaomiDevice()) {
-                                openAutostartSettings(activity);
-                            }
-                            requestUnrestrictedBattery(activity);
                         }
-                    }
-            );
+                );
+            }
         } catch (Throwable t) {
-            VibeGramLog.warn("bgnotif.startupDialog", t);
+            VibeGramLog.warn("bgnotif.testNotification", t);
         }
     }
 
-    private static void enableTelegramBackgroundPrefs() {
+    private static boolean isAnyAccountLoggedIn() {
+        try {
+            Class<?> uc = Class.forName("a6c");
+            Method countMethod = uc.getMethod("k");
+            Object res = countMethod.invoke(null);
+            if (res instanceof Integer) {
+                return ((Integer) res) > 0;
+            }
+        } catch (Throwable t) {
+            VibeGramLog.warn("bgnotif.accountCheck", t);
+        }
+        return true;
+    }
+
+    private static void setTelegramBackgroundPrefs(boolean enable) {
         try {
             Class<?> mc = Class.forName("x87");
             Method getGlobal = mc.getMethod("f1");
             Object res = getGlobal.invoke(null);
             if (res instanceof SharedPreferences) {
                 SharedPreferences sp = (SharedPreferences) res;
-                if (!sp.getBoolean("pushService", false)
-                        || !sp.getBoolean("pushConnection", false)) {
-                    sp.edit()
-                            .putBoolean("pushService", true)
-                            .putBoolean("pushConnection", true)
-                            .apply();
-                }
+                sp.edit()
+                        .putBoolean("pushService", enable)
+                        .putBoolean("pushConnection", enable)
+                        .apply();
             }
         } catch (Throwable t) {
-            VibeGramLog.warn("bgnotif.enableTgPrefs", t);
+            VibeGramLog.warn("bgnotif.setTgPrefs", t);
         }
+    }
+
+    private static boolean hasPostNotificationsPermission(Context context) {
+        if (context == null || Build.VERSION.SDK_INT < 33) {
+            return true;
+        }
+        try {
+            return context.checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                    == PackageManager.PERMISSION_GRANTED;
+        } catch (Throwable t) {
+            VibeGramLog.warn("bgnotif.postNotifCheck", t);
+            return true;
+        }
+    }
+
+    private static void requestPostNotifications(Activity activity) {
+        if (activity == null) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            try {
+                activity.requestPermissions(
+                        new String[] {"android.permission.POST_NOTIFICATIONS"},
+                        REQ_POST_NOTIFICATIONS
+                );
+                return;
+            } catch (Throwable t) {
+                VibeGramLog.warn("bgnotif.requestPostNotif", t);
+            }
+        }
+        openNotificationSettings(activity, null);
     }
 
     private static boolean isIgnoringBatteryOptimizations(Context context) {
@@ -473,17 +694,14 @@ public final class VibeGramBackgroundNotifications implements
                         "com.samsung.android.sm.ui.battery.BatteryActivity"
                 ))
         };
-        PackageManager pm = target.getPackageManager();
         for (int i = 0; i < candidates.length; i++) {
             Intent intent = candidates[i];
             try {
-                if (pm != null && pm.resolveActivity(intent, 0) != null) {
-                    if (!(target instanceof Activity)) {
-                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    }
-                    target.startActivity(intent);
-                    return;
+                if (!(target instanceof Activity)) {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 }
+                target.startActivity(intent);
+                return;
             } catch (Throwable t) {
                 VibeGramLog.warn("bgnotif.autostartCandidate", t);
             }
@@ -514,19 +732,19 @@ public final class VibeGramBackgroundNotifications implements
         }
     }
 
-    private static boolean hasMutedMessageChannels(Context context) {
+    private static String findFirstMutedMessageChannelId(Context context) {
         if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            return false;
+            return null;
         }
         try {
             NotificationManager nm =
                     (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm == null) {
-                return false;
+                return null;
             }
             List<NotificationChannel> channels = nm.getNotificationChannels();
             if (channels == null) {
-                return false;
+                return null;
             }
             for (int i = 0; i < channels.size(); i++) {
                 NotificationChannel ch = channels.get(i);
@@ -543,16 +761,55 @@ public final class VibeGramBackgroundNotifications implements
                 if (ch.getImportance() < NotificationManager.IMPORTANCE_DEFAULT
                         || ch.getSound() == null
                         || !ch.shouldVibrate()) {
-                    return true;
+                    return id;
                 }
             }
         } catch (Throwable t) {
             VibeGramLog.warn("bgnotif.channelCheck", t);
         }
+        return null;
+    }
+
+    private static boolean isChannelConfirmed(Context context, String channelId) {
+        String raw = VibeGramSettingsStore.getString(context, KEY_CONFIRMED_CHANNEL_IDS, "");
+        if (raw == null || raw.isEmpty()) {
+            return false;
+        }
+        String[] parts = raw.split("\\|");
+        for (int i = 0; i < parts.length; i++) {
+            if (channelId.equals(parts[i])) {
+                return true;
+            }
+        }
         return false;
     }
 
-    private static void openAppNotificationSettings(Context context) {
+    private static void markChannelConfirmed(Context context, String channelId) {
+        if (channelId == null || channelId.isEmpty() || isChannelConfirmed(context, channelId)) {
+            return;
+        }
+        String raw = VibeGramSettingsStore.getString(context, KEY_CONFIRMED_CHANNEL_IDS, "");
+        List<String> ids = new ArrayList<String>();
+        if (raw != null && !raw.isEmpty()) {
+            String[] parts = raw.split("\\|");
+            for (int i = 0; i < parts.length; i++) {
+                if (!parts[i].isEmpty()) {
+                    ids.add(parts[i]);
+                }
+            }
+        }
+        ids.add(channelId);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < ids.size(); i++) {
+            if (i > 0) {
+                sb.append('|');
+            }
+            sb.append(ids.get(i));
+        }
+        VibeGramSettingsStore.setString(context, KEY_CONFIRMED_CHANNEL_IDS, sb.toString());
+    }
+
+    private static void openNotificationSettings(Context context, String channelId) {
         Activity activity = VibeGramSettingsRegistry.getHostActivity();
         Context target = activity != null ? activity : context;
         if (target == null) {
@@ -560,6 +817,20 @@ public final class VibeGramBackgroundNotifications implements
         }
         String pkg = target.getPackageName();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (channelId != null && !channelId.isEmpty()) {
+                try {
+                    Intent chIntent = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS);
+                    chIntent.putExtra(Settings.EXTRA_APP_PACKAGE, pkg);
+                    chIntent.putExtra(Settings.EXTRA_CHANNEL_ID, channelId);
+                    if (!(target instanceof Activity)) {
+                        chIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    }
+                    target.startActivity(chIntent);
+                    return;
+                } catch (Throwable t) {
+                    VibeGramLog.warn("bgnotif.openChannelSettings", t);
+                }
+            }
             try {
                 Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
                 intent.putExtra(Settings.EXTRA_APP_PACKAGE, pkg);
@@ -592,23 +863,27 @@ public final class VibeGramBackgroundNotifications implements
     @Override
     public void onToggle(Context context, boolean newValue) {
         enabled = newValue;
+        setTelegramBackgroundPrefs(newValue);
         if (newValue) {
-            enableTelegramBackgroundPrefs();
+            VibeGramSettingsStore.setBoolean(context, KEY_TG_PREFS_APPLIED, true);
         }
+        VibeGramKeepAliveService.sync(context);
     }
 
     @Override
     public void onReset(Context context) {
         enabled = DEFAULT_ENABLED;
-        enableTelegramBackgroundPrefs();
+        VibeGramSettingsStore.setBoolean(context, KEY_TG_PREFS_APPLIED, false);
+        setTelegramBackgroundPrefs(true);
+        VibeGramSettingsStore.setBoolean(context, KEY_TG_PREFS_APPLIED, true);
+        VibeGramKeepAliveService.sync(context);
     }
 
     @Override
     public void onSettingsImported(Context context) {
         enabled = VibeGramSettingsStore.getBoolean(context, PREF_KEY, DEFAULT_ENABLED);
-        if (enabled) {
-            enableTelegramBackgroundPrefs();
-        }
+        setTelegramBackgroundPrefs(enabled);
+        VibeGramKeepAliveService.sync(context);
     }
 
     @Override

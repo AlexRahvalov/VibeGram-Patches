@@ -93,9 +93,7 @@ public final class VibeGramEditHistory implements
         enabled = VibeGramSettingsStore.getBoolean(context, PREF_KEY, DEFAULT_ENABLED);
         keepAlive = enabled && VibeGramSettingsStore.getBoolean(context, PREF_KEEP_ALIVE_KEY, DEFAULT_KEEP_ALIVE);
         VibeGramEditHistoryStore.init(context);
-        if (keepAlive) {
-            VibeGramKeepAliveService.start(context);
-        }
+        VibeGramKeepAliveService.sync(context);
 
         VibeGramSettingsRegistry.registerPatchModule("edit_history");
         VibeGramSettingsRegistry.registerResetListener(INSTANCE);
@@ -140,11 +138,7 @@ public final class VibeGramEditHistory implements
                             @Override
                             public void onToggle(Context ctx, boolean newValue) {
                                 keepAlive = enabled && newValue;
-                                if (keepAlive) {
-                                    VibeGramKeepAliveService.start(ctx);
-                                } else {
-                                    VibeGramKeepAliveService.stop(ctx);
-                                }
+                                VibeGramKeepAliveService.sync(ctx);
                             }
                         }
                 )
@@ -788,7 +782,7 @@ public final class VibeGramEditHistory implements
         if (!newValue && keepAlive) {
             keepAlive = false;
             VibeGramSettingsStore.setBoolean(context, PREF_KEEP_ALIVE_KEY, false);
-            VibeGramKeepAliveService.stop(context);
+            VibeGramKeepAliveService.sync(context);
         }
     }
 
@@ -796,7 +790,7 @@ public final class VibeGramEditHistory implements
     public void onReset(Context context) {
         enabled = DEFAULT_ENABLED;
         keepAlive = DEFAULT_KEEP_ALIVE;
-        VibeGramKeepAliveService.stop(context);
+        VibeGramKeepAliveService.sync(context);
         VibeGramEditHistoryStore.clearAll(context);
     }
 
@@ -811,11 +805,7 @@ public final class VibeGramEditHistory implements
         if (!enabled) {
             VibeGramSettingsStore.setBoolean(context, PREF_KEEP_ALIVE_KEY, false);
         }
-        if (keepAlive) {
-            VibeGramKeepAliveService.start(context);
-        } else {
-            VibeGramKeepAliveService.stop(context);
-        }
+        VibeGramKeepAliveService.sync(context);
     }
 
     @Override
