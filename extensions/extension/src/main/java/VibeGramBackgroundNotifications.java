@@ -255,29 +255,61 @@ public final class VibeGramBackgroundNotifications implements
             return;
         }
         try {
-            if (!isAnyAccountLoggedIn()) {
-                return;
-            }
-            promptedThisSession = true;
             registerReturnLifecycleHook(activity.getApplication());
-            final int nextStep = determineNextWizardStep(activity);
-            if (nextStep == STEP_NONE) {
+            if (!isAnyAccountLoggedIn()) {
+                scheduleWizardWhenLoggedIn(activity);
                 return;
             }
-            Window window = activity.getWindow();
-            View decor = window != null ? window.getDecorView() : null;
-            if (decor == null) {
-                return;
-            }
-            decor.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    showWizardStep(activity, nextStep);
-                }
-            }, 1200L);
+            startWizardIfNeeded(activity);
         } catch (Throwable t) {
             VibeGramLog.warn("bgnotif.maybePrompt", t);
         }
+    }
+
+    private static void scheduleWizardWhenLoggedIn(final Activity activity) {
+        if (activity == null || activity.isFinishing() || promptedThisSession) {
+            return;
+        }
+        Window window = activity.getWindow();
+        View decor = window != null ? window.getDecorView() : null;
+        if (decor == null) {
+            return;
+        }
+        decor.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (!enabled || activity.isFinishing() || promptedThisSession) {
+                    return;
+                }
+                if (isAnyAccountLoggedIn()) {
+                    startWizardIfNeeded(activity);
+                } else {
+                    scheduleWizardWhenLoggedIn(activity);
+                }
+            }
+        }, 2500L);
+    }
+
+    private static void startWizardIfNeeded(final Activity activity) {
+        if (!enabled || activity == null || activity.isFinishing() || promptedThisSession) {
+            return;
+        }
+        promptedThisSession = true;
+        final int nextStep = determineNextWizardStep(activity);
+        if (nextStep == STEP_NONE) {
+            return;
+        }
+        Window window = activity.getWindow();
+        View decor = window != null ? window.getDecorView() : null;
+        if (decor == null) {
+            return;
+        }
+        decor.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                showWizardStep(activity, nextStep);
+            }
+        }, 1200L);
     }
 
     private static int determineNextWizardStep(Context context) {
