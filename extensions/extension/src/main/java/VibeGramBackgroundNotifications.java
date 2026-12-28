@@ -123,7 +123,7 @@ public final class VibeGramBackgroundNotifications implements
             setTelegramBackgroundPrefs(true);
             VibeGramSettingsStore.setBoolean(context, KEY_TG_PREFS_APPLIED, true);
         }
-        VibeGramKeepAliveService.sync(context);
+        VibeGramKeepAliveController.sync(context);
 
         if (context instanceof Application) {
             registerLifecycleHook((Application) context);
@@ -1278,7 +1278,7 @@ public final class VibeGramBackgroundNotifications implements
                 ensureOutOfTheBoxAlertDefaults(context, true);
             }
         }
-        VibeGramKeepAliveService.sync(context);
+        VibeGramKeepAliveController.sync(context);
     }
 
     @Override
@@ -1289,7 +1289,7 @@ public final class VibeGramBackgroundNotifications implements
         setTelegramBackgroundPrefs(true);
         VibeGramSettingsStore.setBoolean(context, KEY_TG_PREFS_APPLIED, true);
         ensureOutOfTheBoxAlertDefaults(context, true);
-        VibeGramKeepAliveService.sync(context);
+        VibeGramKeepAliveController.sync(context);
     }
 
     @Override
@@ -1301,7 +1301,7 @@ public final class VibeGramBackgroundNotifications implements
                 DEFAULT_HIGH_PRIORITY
         );
         setTelegramBackgroundPrefs(enabled);
-        VibeGramKeepAliveService.sync(context);
+        VibeGramKeepAliveController.sync(context);
     }
 
     @Override
