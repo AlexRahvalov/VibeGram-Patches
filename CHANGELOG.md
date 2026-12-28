@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0-dev.2 (2026-12-28)
+
+### Added
+- Save settings (JSON) directly into Download/Telegram/VibeGram/config on Android 10+ (with file picker fallback).
+- Share settings (JSON) via Android Share Sheet to send the config file to Telegram or any messenger.
+
 ## 1.2.0-dev.1 (2026-12-28)
 
 ### Added

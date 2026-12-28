@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-28T03:13:45",
-  "description": "## 1.2.0-dev.1 (2026-12-28)\n\n### Added\n- Added JSON settings export and import under VibeGram Settings -> About -> Backup using Android's system file picker, with confirmation before overwrite and live reload across all modules.",
-  "download_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/download/v1.2.0-dev.1/patches-1.2.0-dev.1.mpp",
+  "created_at": "2026-12-28T03:39:38",
+  "description": "## 1.2.0-dev.2 (2026-12-28)\n\n### Added\n- Save settings (JSON) directly into Download/Telegram/VibeGram/config on Android 10+ (with file picker fallback).\n- Share settings (JSON) via Android Share Sheet to send the config file to Telegram or any messenger.",
+  "download_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/download/v1.2.0-dev.2/patches-1.2.0-dev.2.mpp",
   "signature_download_url": "",
-  "page_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/tag/v1.2.0-dev.1",
-  "version": "1.2.0-dev.1"
+  "page_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/tag/v1.2.0-dev.2",
+  "version": "1.2.0-dev.2"
 }
