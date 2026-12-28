@@ -31,6 +31,7 @@ import java.util.Locale;
 public final class VibeGramEditHistory implements
         VibeGramSettingItem.OnToggleListener,
         VibeGramSettingsRegistry.ResetListener,
+        VibeGramSettingsRegistry.ReloadListener,
         VibeGramSettingsRegistry.DiagnosticProvider {
     public static final String PREF_KEY = "edit_history_enabled";
     public static final String PREF_KEEP_ALIVE_KEY = "edit_history_keep_alive";
@@ -98,6 +99,7 @@ public final class VibeGramEditHistory implements
 
         VibeGramSettingsRegistry.registerPatchModule("edit_history");
         VibeGramSettingsRegistry.registerResetListener(INSTANCE);
+        VibeGramSettingsRegistry.registerReloadListener(INSTANCE);
         VibeGramSettingsRegistry.registerDiagnosticProvider(INSTANCE);
         VibeGramSettingsRegistry.ensureChatsCategory();
 
@@ -796,6 +798,24 @@ public final class VibeGramEditHistory implements
         keepAlive = DEFAULT_KEEP_ALIVE;
         VibeGramKeepAliveService.stop(context);
         VibeGramEditHistoryStore.clearAll(context);
+    }
+
+    @Override
+    public void onSettingsImported(Context context) {
+        enabled = VibeGramSettingsStore.getBoolean(context, PREF_KEY, DEFAULT_ENABLED);
+        keepAlive = enabled && VibeGramSettingsStore.getBoolean(
+                context,
+                PREF_KEEP_ALIVE_KEY,
+                DEFAULT_KEEP_ALIVE
+        );
+        if (!enabled) {
+            VibeGramSettingsStore.setBoolean(context, PREF_KEEP_ALIVE_KEY, false);
+        }
+        if (keepAlive) {
+            VibeGramKeepAliveService.start(context);
+        } else {
+            VibeGramKeepAliveService.stop(context);
+        }
     }
 
     @Override

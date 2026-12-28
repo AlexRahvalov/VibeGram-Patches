@@ -1,7 +1,13 @@
+import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.util.SparseArray;
 import android.view.View;
+import android.widget.Toast;
+import app.vibegram.extension.settings.VibeGramLog;
 import app.vibegram.extension.settings.VibeGramSettingItem;
+import app.vibegram.extension.settings.VibeGramSettingsBackup;
 import app.vibegram.extension.settings.VibeGramSettingsCategory;
 import app.vibegram.extension.settings.VibeGramSettingsRegistry;
 import app.vibegram.extension.settings.VibeGramSettingsSection;
@@ -15,8 +21,11 @@ import java.util.List;
  * Renders the sections and settings items of a single VibeGram category with Telegram's native
  * SimpleActionBar, Back navigation, swipe-back gesture, rounded cards, and active theme.
  */
-public class VibeGramSettingsGroupScreen extends s4c implements Runnable {
+public class VibeGramSettingsGroupScreen extends s4c
+        implements Runnable, VibeGramSettingsRegistry.BackupActionHandler {
     private static final int ITEM_ID_BASE = 2000;
+    private static final int REQ_EXPORT_JSON = 916001;
+    private static final int REQ_IMPORT_JSON = 916002;
 
     private final String categoryId;
     private final String fallbackTitle;
@@ -76,7 +85,114 @@ public class VibeGramSettingsGroupScreen extends s4c implements Runnable {
     @Override
     public void onResume() {
         super.onResume();
+        if (VibeGramSettingsRegistry.CATEGORY_ABOUT.equals(categoryId)) {
+            VibeGramSettingsRegistry.setBackupActionHandler(this);
+        }
         refreshList(false);
+    }
+
+    @Override
+    public void onExportRequested(Context context, Runnable refreshList) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("application/json");
+            intent.putExtra(Intent.EXTRA_TITLE, "vibegram-settings.json");
+            startActivityForResult(intent, REQ_EXPORT_JSON);
+        } catch (Throwable t) {
+            VibeGramLog.warn("backup.launchExport", t);
+            showToast(VibeGramStrings.pick(
+                    "Не удалось открыть выбор файла",
+                    "Failed to open file picker"
+            ));
+        }
+    }
+
+    @Override
+    public void onImportRequested(Context context, Runnable refreshList) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { "application/json", "text/plain" });
+            startActivityForResult(intent, REQ_IMPORT_JSON);
+        } catch (Throwable t) {
+            VibeGramLog.warn("backup.launchImport", t);
+            showToast(VibeGramStrings.pick(
+                    "Не удалось открыть выбор файла",
+                    "Failed to open file picker"
+            ));
+        }
+    }
+
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        super.onActivityResultFragment(requestCode, resultCode, data);
+        if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        final Context context = resolveContext();
+        Uri uri = data.getData();
+        if (context == null || uri == null) {
+            return;
+        }
+        if (requestCode == REQ_EXPORT_JSON) {
+            boolean ok = VibeGramSettingsBackup.writeToUri(context, uri);
+            showToast(ok
+                    ? VibeGramStrings.pick("Настройки экспортированы", "Settings exported")
+                    : VibeGramStrings.pick("Ошибка экспорта настроек", "Failed to export settings"));
+        } else if (requestCode == REQ_IMPORT_JSON) {
+            final VibeGramSettingsBackup.ParsedBackup parsed =
+                    VibeGramSettingsBackup.readFromUri(context, uri);
+            if (parsed == null || parsed.settings.isEmpty()) {
+                showToast(VibeGramStrings.pick(
+                        "Неверный файл настроек JSON",
+                        "Invalid JSON settings file"
+                ));
+                return;
+            }
+            final Runnable applyAction = new Runnable() {
+                @Override
+                public void run() {
+                    VibeGramSettingsBackup.applyBackup(context, parsed);
+                    refreshList(true);
+                    showToast(VibeGramStrings.pick(
+                            "Настройки импортированы",
+                            "Settings imported"
+                    ));
+                }
+            };
+            Activity activity = getParentActivity();
+            if (activity != null) {
+                int count = parsed.settings.size();
+                VibeGramDialogs.showConfirm(
+                        activity,
+                        VibeGramStrings.pick("Импорт настроек", "Import settings"),
+                        VibeGramStrings.pick(
+                                "Импортировать параметров: " + count
+                                        + "? Текущие настройки VibeGram будут перезаписаны.",
+                                "Import " + count
+                                        + " settings? Current VibeGram settings will be overwritten."
+                        ),
+                        VibeGramStrings.pick("Импортировать", "Import"),
+                        VibeGramStrings.pick("Отмена", "Cancel"),
+                        applyAction
+                );
+            } else {
+                applyAction.run();
+            }
+        }
+    }
+
+    private void showToast(String message) {
+        Context ctx = resolveContext();
+        if (ctx != null && message != null) {
+            try {
+                Toast.makeText(ctx, message, Toast.LENGTH_SHORT).show();
+            } catch (Throwable t) {
+                VibeGramLog.warn("backup.toast", t);
+            }
+        }
     }
 
     @Override
