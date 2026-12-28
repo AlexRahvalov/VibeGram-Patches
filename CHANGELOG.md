@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0-dev.6 (2026-12-28)
+
+### Added
+- Dedicated top-level "Notifications" category in VibeGram Settings with delivery toggles, quick setup wizard, OEM permission shortcuts, and notification test.
+- Out-of-the-box high-priority message channels (Lsm7.e0 hook) ensuring IMPORTANCE_HIGH (heads-up pop-up), sound, and vibration for newly created non-muted message channels, plus one-time rotation of degraded legacy channels.
+
+### Fixed
+- Fix post-login wizard detection (check La6c.h(i).o() across accounts instead of La6c.k() > 0 which evaluated 0 > 0 == false for primary account 0) and drive wizard from ActivityLifecycleCallbacks.onActivityResumed.
+
 ## 1.3.0-dev.5 (2026-12-28)
 
 ### Fixed
