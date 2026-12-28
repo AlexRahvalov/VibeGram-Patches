@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0-dev.1 (2026-12-28)
+
+### Added
+- Added Background Notifications patch to keep Telegram's Restart on close (pushService) and Background connection (pushConnection) enabled for patched APKs without Google FCM.
+- Added a one-time startup prompt (and settings actions under Content -> Notifications) to configure Unrestricted battery and OEM Autostart.
+
 ## 1.2.0 (2026-12-28)
 
 ### Added
