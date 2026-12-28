@@ -93,17 +93,71 @@ public class VibeGramSettingsGroupScreen extends s4c
 
     @Override
     public void onExportRequested(Context context, Runnable refreshList) {
+        Context target = context != null ? context : resolveContext();
+        String fileName = VibeGramSettingsBackup.buildSuggestedFileName();
+        Uri saved = VibeGramSettingsBackup.saveToPublicConfigFolder(target, fileName);
+        if (saved != null) {
+            showToast(VibeGramStrings.pick(
+                    "Сохранено в " + VibeGramSettingsBackup.CONFIG_RELATIVE_DIR + "/" + fileName,
+                    "Saved to " + VibeGramSettingsBackup.CONFIG_RELATIVE_DIR + "/" + fileName
+            ));
+            return;
+        }
         try {
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("application/json");
-            intent.putExtra(Intent.EXTRA_TITLE, "vibegram-settings.json");
+            intent.putExtra(Intent.EXTRA_TITLE, fileName);
             startActivityForResult(intent, REQ_EXPORT_JSON);
         } catch (Throwable t) {
             VibeGramLog.warn("backup.launchExport", t);
             showToast(VibeGramStrings.pick(
                     "Не удалось открыть выбор файла",
                     "Failed to open file picker"
+            ));
+        }
+    }
+
+    @Override
+    public void onShareRequested(Context context, Runnable refreshList) {
+        Context target = context != null ? context : resolveContext();
+        String fileName = VibeGramSettingsBackup.buildSuggestedFileName();
+        Uri saved = VibeGramSettingsBackup.saveToPublicConfigFolder(target, fileName);
+        try {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            if (saved != null) {
+                send.setType("application/json");
+                send.putExtra(Intent.EXTRA_STREAM, saved);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } else {
+                String json = VibeGramSettingsBackup.exportToJson(target);
+                if (json == null) {
+                    showToast(VibeGramStrings.pick(
+                            "Ошибка экспорта настроек",
+                            "Failed to export settings"
+                    ));
+                    return;
+                }
+                send.setType("text/plain");
+                send.putExtra(Intent.EXTRA_TEXT, json);
+            }
+            send.putExtra(Intent.EXTRA_SUBJECT, fileName);
+            Intent chooser = Intent.createChooser(
+                    send,
+                    VibeGramStrings.pick("Поделиться настройками", "Share settings")
+            );
+            Activity activity = getParentActivity();
+            if (activity != null) {
+                activity.startActivity(chooser);
+            } else if (target != null) {
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                target.startActivity(chooser);
+            }
+        } catch (Throwable t) {
+            VibeGramLog.warn("backup.share", t);
+            showToast(VibeGramStrings.pick(
+                    "Не удалось поделиться файлом",
+                    "Failed to share settings"
             ));
         }
     }
