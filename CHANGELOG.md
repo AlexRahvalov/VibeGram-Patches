@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0-dev.5 (2026-12-28)
+
+### Fixed
+- Fixed Share settings (JSON) to write the temporary file into files/cache (matching Telegram's FileProvider provider_paths.xml) so it sends an actual .json file attachment instead of plain text.
+
 ## 1.2.0-dev.4 (2026-12-28)
 
 ### Added
