@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0-dev.7 (2026-12-28)
+
+### Fixed
+- Move VibeGramKeepAliveService into app.vibegram.extension and register its fully qualified class name in AndroidManifest.xml so Android resolves and starts the foreground service reliably.
+- Separate VibeGramKeepAliveController for unnamed-package callers and log a warning if startForegroundService returns null.
+
 ## 1.3.0-dev.6 (2026-12-28)
 
 ### Added

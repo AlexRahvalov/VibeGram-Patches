@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-28T06:50:48",
-  "description": "## 1.3.0-dev.6 (2026-12-28)\n\n### Added\n- Dedicated top-level \"Notifications\" category in VibeGram Settings with delivery toggles, quick setup wizard, OEM permission shortcuts, and notification test.\n- Out-of-the-box high-priority message channels (Lsm7.e0 hook) ensuring IMPORTANCE_HIGH (heads-up pop-up), sound, and vibration for newly created non-muted message channels, plus one-time rotation of degraded legacy channels.\n\n### Fixed\n- Fix post-login wizard detection (check La6c.h(i).o() across accounts instead of La6c.k() > 0 which evaluated 0 > 0 == false for primary account 0) and drive wizard from ActivityLifecycleCallbacks.onActivityResumed.",
-  "download_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/download/v1.3.0-dev.6/patches-1.3.0-dev.6.mpp",
+  "created_at": "2026-12-28T07:15:36",
+  "description": "## 1.3.0-dev.7 (2026-12-28)\n\n### Fixed\n- Move VibeGramKeepAliveService into app.vibegram.extension and register its fully qualified class name in AndroidManifest.xml so Android resolves and starts the foreground service reliably.\n- Separate VibeGramKeepAliveController for unnamed-package callers and log a warning if startForegroundService returns null.",
+  "download_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/download/v1.3.0-dev.7/patches-1.3.0-dev.7.mpp",
   "signature_download_url": "",
-  "page_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/tag/v1.3.0-dev.6",
-  "version": "1.3.0-dev.6"
+  "page_url": "https://github.com/AlexRahvalov/VibeGram-Patches/releases/tag/v1.3.0-dev.7",
+  "version": "1.3.0-dev.7"
 }
