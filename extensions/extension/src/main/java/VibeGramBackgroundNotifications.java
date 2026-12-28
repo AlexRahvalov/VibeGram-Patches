@@ -1,0 +1,385 @@
+import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.view.View;
+import android.view.Window;
+import app.vibegram.extension.settings.VibeGramDiagnostics;
+import app.vibegram.extension.settings.VibeGramLog;
+import app.vibegram.extension.settings.VibeGramSettingItem;
+import app.vibegram.extension.settings.VibeGramSettingsRegistry;
+import app.vibegram.extension.settings.VibeGramSettingsStore;
+import app.vibegram.extension.settings.VibeGramStrings;
+import java.lang.reflect.Method;
+import java.util.Locale;
+
+/**
+ * Keeps Telegram's built-in pushService ("Restart on close") and pushConnection
+ * ("Background connection") enabled for patched APKs without Google FCM, and
+ * prompts once on startup to grant unrestricted battery & OEM Autostart permissions.
+ *
+ * Verified against Telegram Android 13.4.6 (build 74211).
+ */
+public final class VibeGramBackgroundNotifications implements
+        VibeGramSettingItem.OnToggleListener,
+        VibeGramSettingsRegistry.ResetListener,
+        VibeGramSettingsRegistry.ReloadListener,
+        VibeGramSettingsRegistry.DiagnosticProvider {
+    public static final String PREF_KEY = "background_notifications_enabled";
+    private static final String KEY_STARTUP_PROMPTED = "bg_notif_startup_prompted";
+    private static final String ACTION_BATTERY_KEY = "bg_notif_battery";
+    private static final String ACTION_AUTOSTART_KEY = "bg_notif_autostart";
+    private static final boolean DEFAULT_ENABLED = true;
+
+    private static final VibeGramBackgroundNotifications INSTANCE =
+            new VibeGramBackgroundNotifications();
+
+    private static volatile boolean initialized;
+    private static volatile boolean enabled = DEFAULT_ENABLED;
+    private static volatile boolean promptedThisSession;
+
+    private VibeGramBackgroundNotifications() {
+    }
+
+    public static void init(Context context) {
+        if (initialized) {
+            return;
+        }
+        initialized = true;
+        VibeGramLocale.install();
+        enabled = VibeGramSettingsStore.getBoolean(context, PREF_KEY, DEFAULT_ENABLED);
+        if (enabled) {
+            enableTelegramBackgroundPrefs();
+        }
+
+        VibeGramSettingsRegistry.registerPatchModule("background_notifications");
+        VibeGramSettingsRegistry.registerResetListener(INSTANCE);
+        VibeGramSettingsRegistry.registerReloadListener(INSTANCE);
+        VibeGramSettingsRegistry.registerDiagnosticProvider(INSTANCE);
+        VibeGramSettingsRegistry.ensureChatsCategory();
+
+        VibeGramSettingsRegistry.registerSectionItem(
+                VibeGramSettingsRegistry.CATEGORY_CHATS,
+                "vibegram_content_notifications",
+                50,
+                VibeGramStrings.text("Уведомления", "Notifications"),
+                VibeGramStrings.text(
+                        "Включает встроенные в Telegram «Перезапуск при закрытии» и «Фоновое соединение» для работы уведомлений без Google FCM. Для стабильной работы на Xiaomi/HyperOS также включите «Автозапуск» и «Батарея: Без ограничений».",
+                        "Enables Telegram's built-in 'Restart on close' and 'Background connection' for notifications without Google FCM. On Xiaomi/HyperOS, also enable Autostart and Unrestricted battery."
+                ),
+                VibeGramSettingItem.toggle(
+                        PREF_KEY,
+                        VibeGramStrings.text(
+                                "Фоновые уведомления (без FCM)",
+                                "Background notifications (no FCM)"
+                        ),
+                        DEFAULT_ENABLED,
+                        INSTANCE
+                )
+        );
+
+        VibeGramSettingsRegistry.registerSectionItem(
+                VibeGramSettingsRegistry.CATEGORY_CHATS,
+                "vibegram_content_notifications",
+                50,
+                VibeGramStrings.text("Уведомления", "Notifications"),
+                null,
+                VibeGramSettingItem.action(
+                        ACTION_BATTERY_KEY,
+                        VibeGramStrings.text(
+                                "Батарея: Без ограничений",
+                                "Battery: Unrestricted"
+                        ),
+                        new VibeGramSettingItem.ValueProvider() {
+                            @Override
+                            public CharSequence getValue(Context ctx) {
+                                return isIgnoringBatteryOptimizations(ctx)
+                                        ? VibeGramStrings.pick("Вкл", "On")
+                                        : VibeGramStrings.pick("Выкл", "Off");
+                            }
+                        },
+                        new VibeGramSettingItem.VisibilityProvider() {
+                            @Override
+                            public boolean isVisible(Context ctx) {
+                                return Build.VERSION.SDK_INT >= Build.VERSION_CODES.M;
+                            }
+                        },
+                        new VibeGramSettingItem.OnActionClickListener() {
+                            @Override
+                            public void onClick(Context ctx, Runnable refreshList) {
+                                requestUnrestrictedBattery(ctx);
+                                if (refreshList != null) {
+                                    refreshList.run();
+                                }
+                            }
+                        }
+                )
+        );
+
+        VibeGramSettingsRegistry.registerSectionItem(
+                VibeGramSettingsRegistry.CATEGORY_CHATS,
+                "vibegram_content_notifications",
+                50,
+                VibeGramStrings.text("Уведомления", "Notifications"),
+                null,
+                VibeGramSettingItem.action(
+                        ACTION_AUTOSTART_KEY,
+                        VibeGramStrings.text(
+                                "Автозапуск (HyperOS / MIUI / OEM)",
+                                "Autostart (HyperOS / MIUI / OEM)"
+                        ),
+                        new VibeGramSettingItem.ValueProvider() {
+                            @Override
+                            public CharSequence getValue(Context ctx) {
+                                return VibeGramStrings.pick("Открыть", "Open");
+                            }
+                        },
+                        new VibeGramSettingItem.OnActionClickListener() {
+                            @Override
+                            public void onClick(Context ctx, Runnable refreshList) {
+                                openAutostartSettings(ctx);
+                            }
+                        }
+                )
+        );
+    }
+
+    public static boolean isEnabled() {
+        return enabled;
+    }
+
+    /**
+     * Called from LaunchActivity.onCreate(). On first launch, if battery optimization is
+     * still restricting Telegram, prompts the user once to grant Unrestricted battery and Autostart.
+     */
+    public static void maybePromptOnLaunch(final Activity activity) {
+        if (!enabled || activity == null || promptedThisSession) {
+            return;
+        }
+        promptedThisSession = true;
+        try {
+            if (isIgnoringBatteryOptimizations(activity)) {
+                return;
+            }
+            if (VibeGramSettingsStore.getBoolean(activity, KEY_STARTUP_PROMPTED, false)) {
+                return;
+            }
+            Window window = activity.getWindow();
+            View decor = window != null ? window.getDecorView() : null;
+            if (decor == null) {
+                return;
+            }
+            decor.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    showStartupPermissionDialog(activity);
+                }
+            }, 1200L);
+        } catch (Throwable t) {
+            VibeGramLog.warn("bgnotif.maybePrompt", t);
+        }
+    }
+
+    private static void showStartupPermissionDialog(final Activity activity) {
+        if (activity == null || activity.isFinishing()) {
+            return;
+        }
+        try {
+            VibeGramLocale.install();
+            VibeGramSettingsStore.setBoolean(activity, KEY_STARTUP_PROMPTED, true);
+            String title = VibeGramStrings.pick(
+                    "Фоновые уведомления",
+                    "Background notifications"
+            );
+            String message = isXiaomiDevice()
+                    ? VibeGramStrings.pick(
+                            "Для получения уведомлений, когда Telegram закрыт, разрешите «Батарея: Без ограничений» и включите «Автозапуск».",
+                            "To receive notifications while Telegram is closed, allow 'Unrestricted' battery usage and enable 'Autostart'."
+                    )
+                    : VibeGramStrings.pick(
+                            "Для получения уведомлений, когда Telegram закрыт, разрешите работу в фоне без ограничений батареи.",
+                            "To receive notifications while Telegram is closed, allow unrestricted background battery usage."
+                    );
+            VibeGramDialogs.showConfirm(
+                    activity,
+                    title,
+                    message,
+                    VibeGramStrings.pick("Настроить", "Configure"),
+                    VibeGramStrings.pick("Позже", "Later"),
+                    new Runnable() {
+                        @Override
+                        public void run() {
+                            if (isXiaomiDevice()) {
+                                openAutostartSettings(activity);
+                            }
+                            requestUnrestrictedBattery(activity);
+                        }
+                    }
+            );
+        } catch (Throwable t) {
+            VibeGramLog.warn("bgnotif.startupDialog", t);
+        }
+    }
+
+    private static void enableTelegramBackgroundPrefs() {
+        try {
+            Class<?> mc = Class.forName("x87");
+            Method getGlobal = mc.getMethod("f1");
+            Object res = getGlobal.invoke(null);
+            if (res instanceof SharedPreferences) {
+                SharedPreferences sp = (SharedPreferences) res;
+                if (!sp.getBoolean("pushService", false)
+                        || !sp.getBoolean("pushConnection", false)) {
+                    sp.edit()
+                            .putBoolean("pushService", true)
+                            .putBoolean("pushConnection", true)
+                            .apply();
+                }
+            }
+        } catch (Throwable t) {
+            VibeGramLog.warn("bgnotif.enableTgPrefs", t);
+        }
+    }
+
+    private static boolean isIgnoringBatteryOptimizations(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || context == null) {
+            return true;
+        }
+        try {
+            PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(context.getPackageName());
+        } catch (Throwable t) {
+            VibeGramLog.warn("bgnotif.batteryCheck", t);
+            return false;
+        }
+    }
+
+    private static void requestUnrestrictedBattery(Context context) {
+        Activity activity = VibeGramSettingsRegistry.getHostActivity();
+        Context target = activity != null ? activity : context;
+        if (target == null) {
+            return;
+        }
+        String pkg = target.getPackageName();
+        boolean ignoring = isIgnoringBatteryOptimizations(target);
+
+        if (!ignoring && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                intent.setData(Uri.parse("package:" + pkg));
+                if (!(target instanceof Activity)) {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                }
+                target.startActivity(intent);
+                return;
+            } catch (Throwable t) {
+                VibeGramLog.warn("bgnotif.batteryRequest", t);
+            }
+        }
+
+        try {
+            Intent details = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            details.setData(Uri.parse("package:" + pkg));
+            if (!(target instanceof Activity)) {
+                details.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            }
+            target.startActivity(details);
+        } catch (Throwable t) {
+            VibeGramLog.warn("bgnotif.appDetails", t);
+        }
+    }
+
+    private static void openAutostartSettings(Context context) {
+        Activity activity = VibeGramSettingsRegistry.getHostActivity();
+        Context target = activity != null ? activity : context;
+        if (target == null) {
+            return;
+        }
+        Intent[] candidates = new Intent[] {
+                new Intent().setComponent(new ComponentName(
+                        "com.miui.securitycenter",
+                        "com.miui.permcenter.autostart.AutoStartManagementActivity"
+                )),
+                new Intent().setComponent(new ComponentName(
+                        "com.coloros.safecenter",
+                        "com.coloros.safecenter.permission.startup.StartupAppListActivity"
+                )),
+                new Intent().setComponent(new ComponentName(
+                        "com.oplus.safecenter",
+                        "com.oplus.safecenter.permission.startup.StartupAppListActivity"
+                )),
+                new Intent().setComponent(new ComponentName(
+                        "com.huawei.systemmanager",
+                        "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"
+                )),
+                new Intent().setComponent(new ComponentName(
+                        "com.samsung.android.lool",
+                        "com.samsung.android.sm.ui.battery.BatteryActivity"
+                ))
+        };
+        PackageManager pm = target.getPackageManager();
+        for (int i = 0; i < candidates.length; i++) {
+            Intent intent = candidates[i];
+            try {
+                if (pm != null && pm.resolveActivity(intent, 0) != null) {
+                    if (!(target instanceof Activity)) {
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    }
+                    target.startActivity(intent);
+                    return;
+                }
+            } catch (Throwable t) {
+                VibeGramLog.warn("bgnotif.autostartCandidate", t);
+            }
+        }
+        try {
+            Intent details = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            details.setData(Uri.parse("package:" + target.getPackageName()));
+            if (!(target instanceof Activity)) {
+                details.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            }
+            target.startActivity(details);
+        } catch (Throwable t) {
+            VibeGramLog.warn("bgnotif.autostartFallback", t);
+        }
+    }
+
+    private static boolean isXiaomiDevice() {
+        String m = Build.MANUFACTURER != null ? Build.MANUFACTURER.toLowerCase(Locale.ROOT) : "";
+        return m.contains("xiaomi") || m.contains("redmi") || m.contains("poco");
+    }
+
+    @Override
+    public void onToggle(Context context, boolean newValue) {
+        enabled = newValue;
+        if (newValue) {
+            enableTelegramBackgroundPrefs();
+        }
+    }
+
+    @Override
+    public void onReset(Context context) {
+        enabled = DEFAULT_ENABLED;
+        enableTelegramBackgroundPrefs();
+    }
+
+    @Override
+    public void onSettingsImported(Context context) {
+        enabled = VibeGramSettingsStore.getBoolean(context, PREF_KEY, DEFAULT_ENABLED);
+        if (enabled) {
+            enableTelegramBackgroundPrefs();
+        }
+    }
+
+    @Override
+    public void appendDiagnostics(Context context, StringBuilder sb) {
+        boolean val = VibeGramSettingsStore.getBoolean(context, PREF_KEY, DEFAULT_ENABLED);
+        sb.append('\n').append("background_notifications: ").append(VibeGramDiagnostics.onOff(val));
+    }
+}
