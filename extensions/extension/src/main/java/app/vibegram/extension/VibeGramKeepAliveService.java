@@ -1,7 +1,10 @@
+package app.vibegram.extension;
+
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
@@ -11,35 +14,34 @@ import app.vibegram.extension.settings.VibeGramStrings;
 import java.lang.reflect.Method;
 
 /**
- * Optional low-priority Foreground Service that keeps the Telegram process alive
- * in the background so incoming messages and edits continue to be captured while
- * the app is minimized or swiped from recents.
- *
- * Disabled by default. Stopped immediately when the user turns off either
- * "Keep alive in background" or "Save edit history".
+ * Quiet Foreground Service registered under its fully qualified package name
+ * ("app.vibegram.extension.VibeGramKeepAliveService") in AndroidManifest.xml so
+ * Android's PackageManager resolves it cleanly instead of prepending org.telegram.messenger.
  */
 public final class VibeGramKeepAliveService extends Service {
-    private static final String CHANNEL_ID = "vibegram_keep_alive";
+    private static final String CHANNEL_ID = "vibegram_keep_alive_v2";
+    private static final String LEGACY_CHANNEL_ID = "vibegram_keep_alive";
     private static final int NOTIFICATION_ID = 915009;
     private static final int FGS_TYPE_SPECIAL_USE = 0x40000000;
 
-    static void start(Context context) {
+    public static void start(Context context) {
         if (context == null) {
             return;
         }
         try {
             Intent intent = new Intent(context, VibeGramKeepAliveService.class);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent);
-            } else {
-                context.startService(intent);
+            ComponentName started = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    ? context.startForegroundService(intent)
+                    : context.startService(intent);
+            if (started == null) {
+                VibeGramLog.warn("keepalive.startReturnedNull", new IllegalStateException());
             }
         } catch (Throwable t) {
             VibeGramLog.warn("keepalive.start", t);
         }
     }
 
-    static void stop(Context context) {
+    public static void stop(Context context) {
         if (context == null) {
             return;
         }
@@ -74,7 +76,6 @@ public final class VibeGramKeepAliveService extends Service {
 
     private void promoteToForeground() {
         try {
-            VibeGramLocale.install();
             ensureChannel();
             Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                     ? new Notification.Builder(this, CHANNEL_ID)
@@ -84,8 +85,8 @@ public final class VibeGramKeepAliveService extends Service {
                     .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
                     .setContentTitle("VibeGram")
                     .setContentText(VibeGramStrings.pick(
-                            "Сбор истории правок в фоне",
-                            "Capturing edit history in background"
+                            "Фоновая работа уведомлений и истории",
+                            "Background notifications & history"
                     ))
                     .setOngoing(true)
                     .build();
@@ -120,18 +121,24 @@ public final class VibeGramKeepAliveService extends Service {
             if (nm == null) {
                 return;
             }
+            try {
+                nm.deleteNotificationChannel(LEGACY_CHANNEL_ID);
+            } catch (Throwable t) {
+                VibeGramLog.warn("keepalive.deleteLegacyChannel", t);
+            }
             NotificationChannel existing = nm.getNotificationChannel(CHANNEL_ID);
             if (existing != null) {
                 return;
             }
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID,
-                    VibeGramStrings.pick("Фоновая работа VibeGram", "VibeGram background"),
-                    NotificationManager.IMPORTANCE_MIN
+                    VibeGramStrings.pick("Фоновый сервис VibeGram", "VibeGram background service"),
+                    NotificationManager.IMPORTANCE_LOW
             );
-            channel.setShowBadge(false);
-            channel.enableVibration(false);
             channel.setSound(null, null);
+            channel.enableVibration(false);
+            channel.enableLights(false);
+            channel.setShowBadge(false);
             nm.createNotificationChannel(channel);
         } catch (Throwable t) {
             VibeGramLog.warn("keepalive.channel", t);

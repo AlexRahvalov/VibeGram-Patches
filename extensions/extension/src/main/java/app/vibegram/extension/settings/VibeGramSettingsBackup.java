@@ -60,10 +60,12 @@ public final class VibeGramSettingsBackup {
         bools.add("anti_delete_messages");
         bools.add("edit_history_enabled");
         bools.add("edit_history_keep_alive");
+        bools.add("background_notifications_enabled");
         BOOLEAN_KEYS = Collections.unmodifiableSet(bools);
 
         Set<String> ints = new LinkedHashSet<String>();
         ints.add("ghost_deferred_delay_sec");
+        ints.add("background_notifications_mode");
         INT_KEYS = Collections.unmodifiableSet(ints);
     }
 

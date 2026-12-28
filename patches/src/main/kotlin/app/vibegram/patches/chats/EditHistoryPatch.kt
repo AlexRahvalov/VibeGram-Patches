@@ -145,7 +145,7 @@ val editHistoryPatch = patch(
             val apps = doc.getElementsByTagName("application")
             val appEl = if (apps.length > 0) apps.item(0) as? Element else null
             if (appEl != null) {
-                val serviceName = "VibeGramKeepAliveService"
+                val serviceName = "app.vibegram.extension.VibeGramKeepAliveService"
                 val services = appEl.getElementsByTagName("service")
                 var hasService = false
                 for (i in 0 until services.length) {

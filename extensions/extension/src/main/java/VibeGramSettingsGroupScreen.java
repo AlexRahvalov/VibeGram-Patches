@@ -115,13 +115,9 @@ public class VibeGramSettingsGroupScreen extends s4c implements Runnable {
         List<VibeGramSettingsSection> sections = category.getSections();
         for (int s = 0; s < sections.size(); s++) {
             VibeGramSettingsSection section = sections.get(s);
-            String title = section.getTitle();
-            if (title != null && title.length() > 0) {
-                items.add(h3c.v(title));
-            }
-
             List<VibeGramSettingItem> sectionItems = section.getItems();
             int visibleCount = 0;
+            boolean headerAdded = false;
             for (int i = 0; i < sectionItems.size(); i++) {
                 VibeGramSettingItem item = sectionItems.get(i);
                 if (!item.isVisible(context)) {
@@ -132,6 +128,13 @@ public class VibeGramSettingsGroupScreen extends s4c implements Runnable {
 
                 h3c row = buildRow(context, rowId, item);
                 if (row != null) {
+                    if (!headerAdded) {
+                        String title = section.getTitle();
+                        if (title != null && title.length() > 0) {
+                            items.add(h3c.v(title));
+                        }
+                        headerAdded = true;
+                    }
                     items.add(row);
                     visibleCount++;
                 }

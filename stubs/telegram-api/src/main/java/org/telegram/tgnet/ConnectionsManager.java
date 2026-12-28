@@ -20,4 +20,11 @@ public class ConnectionsManager {
     public int sendRequest(TLObject object, RequestDelegate completionBlock) {
         return 0;
     }
+
+    public boolean isPushConnectionEnabled() {
+        return false;
+    }
+
+    public void setPushConnectionEnabled(boolean value) {
+    }
 }

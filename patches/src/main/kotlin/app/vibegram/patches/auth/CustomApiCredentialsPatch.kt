@@ -8,10 +8,12 @@ import app.morphe.patcher.newInstance
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
+import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.intOption
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.stringOption
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import org.w3c.dom.Element
 
 /**
  * Supplies API credentials as local patcher options.
@@ -70,6 +72,32 @@ val customApiCredentialsPatch = patch(
             apiHash = resolvedApiHash,
             hashFirst = false
         )
+
+        // Record a non-sensitive boolean marker so Background Notifications knows
+        // immediately on startup that a custom API ID is in use and enables Keep-Alive fallback.
+        document("AndroidManifest.xml").use { doc ->
+            val apps = doc.getElementsByTagName("application")
+            val appEl = if (apps.length > 0) apps.item(0) as? Element else null
+            if (appEl != null) {
+                val metaName = "app.vibegram.custom_api_credentials"
+                val metas = appEl.getElementsByTagName("meta-data")
+                var exists = false
+                for (i in 0 until metas.length) {
+                    val m = metas.item(i) as? Element ?: continue
+                    if (m.getAttribute("android:name") == metaName) {
+                        m.setAttribute("android:value", "true")
+                        exists = true
+                        break
+                    }
+                }
+                if (!exists) {
+                    val meta = doc.createElement("meta-data")
+                    meta.setAttribute("android:name", metaName)
+                    meta.setAttribute("android:value", "true")
+                    appEl.appendChild(meta)
+                }
+            }
+        }
     }
 }
 
