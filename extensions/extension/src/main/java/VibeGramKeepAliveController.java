@@ -3,8 +3,8 @@ import app.vibegram.extension.VibeGramKeepAliveService;
 import app.vibegram.extension.settings.VibeGramSettingsStore;
 
 /**
- * Coordinates starting and stopping {@link VibeGramKeepAliveService} from unnamed-package
- * feature controllers without coupling the packaged Service class to unnamed-package types.
+ * Coordinates starting and stopping {@link VibeGramKeepAliveService} solely when the user
+ * explicitly enables Edit History's optional "Keep alive in background" toggle.
  */
 public final class VibeGramKeepAliveController {
     private VibeGramKeepAliveController() {
@@ -15,11 +15,6 @@ public final class VibeGramKeepAliveController {
             return;
         }
         VibeGramLocale.install();
-        boolean bgNotif = VibeGramSettingsStore.getBoolean(
-                context,
-                VibeGramBackgroundNotifications.PREF_KEY,
-                true
-        );
         boolean editHistoryKeepAlive = VibeGramSettingsStore.getBoolean(
                 context,
                 VibeGramEditHistory.PREF_KEY,
@@ -29,7 +24,7 @@ public final class VibeGramKeepAliveController {
                 VibeGramEditHistory.PREF_KEEP_ALIVE_KEY,
                 false
         );
-        if (bgNotif || editHistoryKeepAlive) {
+        if (editHistoryKeepAlive) {
             VibeGramKeepAliveService.start(context);
         } else {
             VibeGramKeepAliveService.stop(context);
