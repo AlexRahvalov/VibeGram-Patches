@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0-dev.2 (2026-12-28)
+
+### Added
+- Detect muted or disabled system message notification channels on launch and prompt to open Android notification settings.
+- Add "System notifications (sound & vibration)" status and shortcut in VibeGram Chats -> Notifications settings.
+
 ## 1.3.0-dev.1 (2026-12-28)
 
 ### Added
