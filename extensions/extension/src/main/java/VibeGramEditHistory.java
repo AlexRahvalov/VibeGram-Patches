@@ -167,8 +167,7 @@ public final class VibeGramEditHistory implements
                         new VibeGramSettingItem.VisibilityProvider() {
                             @Override
                             public boolean isVisible(Context ctx) {
-                                return Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-                                        && !VibeGramBackgroundNotifications.isModuleInitialized();
+                                return Build.VERSION.SDK_INT >= Build.VERSION_CODES.M;
                             }
                         },
                         new VibeGramSettingItem.OnActionClickListener() {

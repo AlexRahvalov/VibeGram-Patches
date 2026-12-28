@@ -61,7 +61,6 @@ public final class VibeGramSettingsBackup {
         bools.add("edit_history_enabled");
         bools.add("edit_history_keep_alive");
         bools.add("background_notifications_enabled");
-        bools.add("background_notifications_high_priority");
         BOOLEAN_KEYS = Collections.unmodifiableSet(bools);
 
         Set<String> ints = new LinkedHashSet<String>();
