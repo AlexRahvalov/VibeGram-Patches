@@ -1,7 +1,11 @@
 package app.vibegram.extension.settings;
 
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
 import app.vibegram.extension.BuildConfig;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -21,7 +25,11 @@ import org.json.JSONObject;
  */
 public final class VibeGramSettingsBackup {
     public static final int FORMAT_VERSION = 1;
+    public static final String CONFIG_RELATIVE_DIR =
+            Environment.DIRECTORY_DOWNLOADS + "/Telegram/VibeGram/config";
     private static final int MAX_IMPORT_BYTES = 256 * 1024;
+    private static final Uri MEDIA_DOWNLOADS_URI =
+            Uri.parse("content://media/external/downloads");
 
     public static final class ParsedBackup {
         public final String patchVersion;
@@ -83,6 +91,76 @@ public final class VibeGramSettingsBackup {
         } catch (Throwable t) {
             VibeGramLog.warn("backup.exportJson", t);
             return null;
+        }
+    }
+
+    public static String buildSuggestedFileName() {
+        SimpleDateFormat stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US);
+        return "vibegram-settings-" + stamp.format(new Date()) + ".json";
+    }
+
+    /**
+     * Saves the JSON backup into Downloads/Telegram/VibeGram/config on Android 10+
+     * via MediaStore (no storage permission required) and returns the created content:// Uri,
+     * or null if MediaStore is unavailable.
+     */
+    public static Uri saveToPublicConfigFolder(Context context, String fileName) {
+        if (context == null || Build.VERSION.SDK_INT < 29) {
+            return null;
+        }
+        String json = exportToJson(context);
+        if (json == null) {
+            return null;
+        }
+        String safeName = (fileName != null && fileName.length() > 0)
+                ? fileName
+                : buildSuggestedFileName();
+        ContentResolver resolver = context.getContentResolver();
+        ContentValues cv = new ContentValues();
+        cv.put("_display_name", safeName);
+        cv.put("mime_type", "application/json");
+        cv.put("relative_path", CONFIG_RELATIVE_DIR);
+        cv.put("is_pending", 1);
+
+        Uri uri = null;
+        OutputStream out = null;
+        try {
+            uri = resolver.insert(MEDIA_DOWNLOADS_URI, cv);
+            if (uri == null) {
+                return null;
+            }
+            out = resolver.openOutputStream(uri, "wt");
+            if (out == null) {
+                resolver.delete(uri, null, null);
+                return null;
+            }
+            out.write(json.getBytes("UTF-8"));
+            out.flush();
+            out.close();
+            out = null;
+
+            ContentValues done = new ContentValues();
+            done.put("is_pending", 0);
+            resolver.update(uri, done, null, null);
+            return uri;
+        } catch (Throwable t) {
+            VibeGramLog.warn("backup.savePublicConfig", t);
+            if (uri != null) {
+                try {
+                    resolver.delete(uri, null, null);
+                } catch (Throwable delErr) {
+                    VibeGramLog.warn("backup.savePublicConfig.cleanup", delErr);
+                }
+            }
+            return null;
+        } finally {
+            if (out != null) {
+                try {
+                    out.close();
+                } catch (Throwable closeErr) {
+                    VibeGramLog.warn("backup.savePublicConfig.close", closeErr);
+                }
+            }
         }
     }
 

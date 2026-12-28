@@ -55,6 +55,7 @@ public final class VibeGramSettingsRegistry {
 
     public interface BackupActionHandler {
         void onExportRequested(Context context, Runnable refreshList);
+        void onShareRequested(Context context, Runnable refreshList);
         void onImportRequested(Context context, Runnable refreshList);
     }
 
@@ -183,7 +184,27 @@ public final class VibeGramSettingsRegistry {
         List<VibeGramSettingItem> backupItems = new ArrayList<VibeGramSettingItem>();
         backupItems.add(VibeGramSettingItem.action(
                 "vibegram_about_export_json",
-                VibeGramStrings.text("Экспорт настроек (JSON)", "Export settings (JSON)"),
+                VibeGramStrings.text("Сохранить настройки (JSON)", "Save settings (JSON)"),
+                new VibeGramSettingItem.ValueProvider() {
+                    @Override
+                    public CharSequence getValue(Context context) {
+                        return "config";
+                    }
+                },
+                new VibeGramSettingItem.OnActionClickListener() {
+                    @Override
+                    public void onClick(Context context, Runnable refreshList) {
+                        clearFeedbackFlags();
+                        BackupActionHandler handler = backupActionHandler;
+                        if (handler != null) {
+                            handler.onExportRequested(context, refreshList);
+                        }
+                    }
+                }
+        ));
+        backupItems.add(VibeGramSettingItem.action(
+                "vibegram_about_share_json",
+                VibeGramStrings.text("Поделиться настройками (JSON)", "Share settings (JSON)"),
                 new VibeGramSettingItem.ValueProvider() {
                     @Override
                     public CharSequence getValue(Context context) {
@@ -196,7 +217,7 @@ public final class VibeGramSettingsRegistry {
                         clearFeedbackFlags();
                         BackupActionHandler handler = backupActionHandler;
                         if (handler != null) {
-                            handler.onExportRequested(context, refreshList);
+                            handler.onShareRequested(context, refreshList);
                         }
                     }
                 }
@@ -286,8 +307,8 @@ public final class VibeGramSettingsRegistry {
                 25,
                 VibeGramStrings.text("Резервная копия", "Backup"),
                 VibeGramStrings.text(
-                        "Сохраняет и восстанавливает только настройки VibeGram в JSON (без аккаунтов, переписок и API-ключей).",
-                        "Exports and restores VibeGram settings only as JSON (no accounts, chats, or API keys)."
+                        "Сохраняет файл в Download/Telegram/VibeGram/config или позволяет отправить его в любой мессенджер. Без аккаунтов, переписок и API-ключей.",
+                        "Saves to Download/Telegram/VibeGram/config or shares via any messenger. Never includes accounts, chats, or API keys."
                 ),
                 backupItems
         ));
